@@ -1,0 +1,255 @@
+{% extends "base.html" %}
+
+{% block title %}Особистий кабінет — Притулок «{{ shelter_name }}»{% endblock %}
+
+{% block content %}
+<main class="container">
+  <div class="dashboard-top">
+    <div>
+      <h1>Особистий кабінет</h1>
+      <p class="section-sub">
+        Вітаємо, <strong>{{ current_user.name }}</strong>
+        <span class="role-pill">{{ "Адміністратор" if current_user.role == "admin" else "Користувач" }}</span>
+      </p>
+    </div>
+    <form action="/auth/logout" method="post">
+      <button type="submit" class="btn-outline">Вийти з акаунта</button>
+    </form>
+  </div>
+
+  <!-- Профіль користувача -->
+  <section class="panel">
+    <h2>Мій профіль</h2>
+    <form action="/dashboard/profile" method="post" class="grid-form">
+      <label>
+        <span>Ім'я та прізвище</span>
+        <input type="text" name="name" value="{{ current_user.name }}" required />
+      </label>
+      <label>
+        <span>Електронна пошта</span>
+        <input type="email" value="{{ current_user.email }}" disabled />
+      </label>
+      <label>
+        <span>Номер телефону</span>
+        <input type="tel" name="phone" value="{{ current_user.phone or '' }}" placeholder="+380..." />
+      </label>
+      <div class="form-align-end">
+        <button type="submit" class="btn-primary">Зберегти зміни</button>
+      </div>
+    </form>
+  </section>
+
+  {% if current_user.role == "admin" %}
+  <!-- Панель адміністратора -->
+  <section class="panel">
+    <h2>Модерація заявок на передачу тварин ({{ all_requests|length }})</h2>
+    {% if all_requests %}
+    <div class="admin-list">
+      {% for r in all_requests %}
+      <div class="request-item">
+        <img src="{{ r.photo or 'https://images.unsplash.com/photo-1548199973-03cce0bbc87b?auto=format&fit=crop&w=400&q=80' }}" alt="{{ r.species }}" />
+        <div class="request-body">
+          <div class="request-head">
+            <strong>{{ r.pet_name or 'Без клички' }} · {{ r.species }} ({{ r.breed or 'Метис' }})</strong>
+            <span class="req-status req-{{ 'approved' if r.status == 'Схвалена' else ('rejected' if r.status == 'Відхилена' else 'pending') }}">
+              {{ r.status }}
+            </span>
+          </div>
+          <p class="meta-text">Від: {{ r.user.name }} ({{ r.user.email }}{% if r.user.phone %}, {{ r.user.phone }}{% endif %}) · Вік: {{ r.age }} · Стать: {{ r.gender }}</p>
+          <p><strong>Стан здоров'я:</strong> {{ r.health_status }}</p>
+          <p><strong>Причина звернення:</strong> {{ r.reason }}</p>
+          {% if r.status == "На розгляді" %}
+          <div class="action-row">
+            <form action="/admin/requests/{{ r.id }}/approve" method="post">
+              <button type="submit" class="btn-primary btn-sm">Підтвердити та додати в каталог</button>
+            </form>
+            <form action="/admin/requests/{{ r.id }}/reject" method="post">
+              <button type="submit" class="btn-danger btn-sm">Відхилити</button>
+            </form>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="meta-text">Заявок поки немає.</p>
+    {% endif %}
+  </section>
+
+  <!-- Управління каталогом тварин -->
+  <section class="panel">
+    <h2>Управління каталогом тварин</h2>
+    <form action="/admin/pets/add" method="post" class="grid-form mb-24">
+      <input type="text" name="name" placeholder="Кличка" required />
+      <select name="species" required>
+        <option value="Собака">Собака</option>
+        <option value="Кіт">Кіт</option>
+        <option value="Кішка">Кішка</option>
+        <option value="Інше">Інше</option>
+      </select>
+      <input type="text" name="breed" placeholder="Порода (або Метис)" />
+      <input type="text" name="age" placeholder="Вік (напр. 2 роки)" required />
+      <select name="gender" required>
+        <option value="Хлопчик">Хлопчик</option>
+        <option value="Дівчинка">Дівчинка</option>
+      </select>
+      <select name="status">
+        <option value="Шукає дім">Шукає дім</option>
+        <option value="Під питанням">Під питанням</option>
+        <option value="Знайшов дім">Знайшов дім</option>
+      </select>
+      <input type="url" name="photo" placeholder="URL фотографії" />
+      <input type="text" name="tags" placeholder="Теги через кому (квартира, спокійний)" />
+      <input type="text" name="short_description" placeholder="Короткий опис для картки" class="span-2" required />
+      <textarea name="detailed_description" placeholder="Детальний опис характеру, звичок та здоров'я" class="span-2" required></textarea>
+      <button type="submit" class="btn-primary">Додати тварину</button>
+    </form>
+
+    <div class="table-wrap">
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>Кличка</th>
+            <th>Вид / Порода</th>
+            <th>Вік</th>
+            <th>Статус</th>
+            <th>Дії</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for pet in all_pets %}
+          <tr>
+            <td><strong>{{ pet.name }}</strong></td>
+            <td>{{ pet.species }} · {{ pet.breed or 'Метис' }}</td>
+            <td>{{ pet.age }}</td>
+            <td>
+              <form action="/admin/pets/{{ pet.id }}/status" method="post" class="inline-form">
+                <select name="status" onchange="this.form.submit()">
+                  {% for st in ["Шукає дім", "Під питанням", "Знайшов дім"] %}
+                  <option value="{{ st }}" {% if pet.status == st %}selected{% endif %}>{{ st }}</option>
+                  {% endfor %}
+                </select>
+              </form>
+            </td>
+            <td>
+              <form action="/admin/pets/{{ pet.id }}/delete" method="post">
+                <button type="submit" class="btn-danger btn-sm">Видалити</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Управління товарами -->
+  <section class="panel">
+    <h2>Управління товарами та кормом</h2>
+    <form action="/admin/products/add" method="post" class="grid-form mb-24">
+      <input type="text" name="title" placeholder="Назва товару" required />
+      <input type="text" name="category" placeholder="Категорія (Харчування, Гігієна...)" required />
+      <input type="number" step="1" name="price" placeholder="Ціна (грн)" required />
+      <select name="in_stock">
+        <option value="true">В наявності</option>
+        <option value="false">Немає в наявності</option>
+      </select>
+      <input type="url" name="photo" placeholder="URL фото товару" class="span-2" />
+      <textarea name="description" placeholder="Опис товару" class="span-2" required></textarea>
+      <button type="submit" class="btn-primary">Додати товар</button>
+    </form>
+
+    <div class="table-wrap">
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>Назва</th>
+            <th>Категорія</th>
+            <th>Ціна</th>
+            <th>Наявність</th>
+            <th>Дії</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in all_products %}
+          <tr>
+            <td><strong>{{ p.title }}</strong></td>
+            <td>{{ p.category }}</td>
+            <td>{{ "%.0f"|format(p.price) }} грн</td>
+            <td>{{ "Так" if p.in_stock else "Ні" }}</td>
+            <td>
+              <form action="/admin/products/{{ p.id }}/delete" method="post">
+                <button type="submit" class="btn-danger btn-sm">Видалити</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+
+  <!-- Форма подачі заявки на здачу тварини -->
+  <section id="give-pet" class="panel">
+    <h2>Заявка «Віддати улюбленця в притулок»</h2>
+    <p class="section-sub mb-16">
+      Заповніть інформацію про тварину та обставини, через які ви звертаєтеся до притулку. Адміністратор розгляне заявку та зв'яжеться з вами.
+    </p>
+    <form action="/dashboard/requests" method="post" class="grid-form">
+      <input type="text" name="pet_name" placeholder="Кличка тварини (якщо є)" />
+      <select name="species" required>
+        <option value="Собака">Собака</option>
+        <option value="Кіт">Кіт</option>
+        <option value="Кішка">Кішка</option>
+        <option value="Інша тварина">Інша тварина</option>
+      </select>
+      <input type="text" name="breed" placeholder="Порода (або метис)" />
+      <input type="text" name="age" placeholder="Вік (наприклад, 1 рік)" required />
+      <select name="gender">
+        <option value="Хлопчик">Хлопчик</option>
+        <option value="Дівчинка">Дівчинка</option>
+        <option value="Не вказано">Не вказано</option>
+      </select>
+      <input type="url" name="photo" placeholder="Посилання на фото тварини (URL)" />
+      <textarea name="health_status" placeholder="Стан здоров'я, щеплення, особливості догляду" class="span-2" required></textarea>
+      <textarea name="reason" placeholder="Причина, через яку тварину віддають у притулок" class="span-2" required></textarea>
+
+      <label class="checkbox-row span-2">
+        <input type="checkbox" name="agreement" value="yes" required />
+        <span>Я підтверджую достовірність наданих даних та погоджуюся з базовими правилами прийому тварин до притулку «{{ shelter_name }}».</span>
+      </label>
+
+      <button type="submit" class="btn-primary">Надіслати заявку</button>
+    </form>
+  </section>
+
+  <!-- Список моїх заявок -->
+  <section class="panel">
+    <h2>Мої відправлені заявки ({{ my_requests|length }})</h2>
+    {% if my_requests %}
+    <div class="admin-list">
+      {% for r in my_requests %}
+      <div class="request-item">
+        <img src="{{ r.photo or 'https://images.unsplash.com/photo-1548199973-03cce0bbc87b?auto=format&fit=crop&w=400&q=80' }}" alt="{{ r.species }}" />
+        <div class="request-body">
+          <div class="request-head">
+            <strong>{{ r.pet_name or 'Без клички' }} · {{ r.species }} ({{ r.age }})</strong>
+            <span class="req-status req-{{ 'approved' if r.status == 'Схвалена' else ('rejected' if r.status == 'Відхилена' else 'pending') }}">
+              {{ r.status }}
+            </span>
+          </div>
+          <p class="meta-text">Подано: {{ r.created_at.strftime('%d.%m.%Y %H:%M') }}</p>
+          <p><strong>Стан здоров'я:</strong> {{ r.health_status }}</p>
+          <p><strong>Причина:</strong> {{ r.reason }}</p>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="meta-text">Ви ще не подавали заявок.</p>
+    {% endif %}
+  </section>
+</main>
+{% endblock %}

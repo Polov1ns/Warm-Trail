@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+
+{% block title %}Усі тварини — Притулок «{{ shelter_name }}»{% endblock %}
+
+{% block content %}
+<main class="container">
+  <div class="catalog-header">
+    <div>
+      <a href="/" class="back-link">← На головну</a>
+      <h1>Повний каталог тварин</h1>
+      <p class="section-sub">Оберіть фільтр за статусом або відкрийте детальну картку улюбленця</p>
+    </div>
+
+    <div class="filter-pills">
+      {% for st in ["Усі", "Шукає дім", "Під питанням", "Знайшов дім"] %}
+      <a
+        href="/animals?status={{ st }}"
+        class="filter-pill {% if selected_status == st %}active{% endif %}"
+      >
+        {{ st }}
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="catalog-grid">
+    {% for pet in pets %}
+    <article class="card pet-card">
+      <div class="card-img-wrap">
+        <img src="{{ pet.photo }}" alt="{{ pet.name }}" />
+        {% if pet.status == "Шукає дім" %}
+        <span class="status-badge status-searching">{{ pet.status }}</span>
+        {% elif pet.status == "Знайшов дім" %}
+        <span class="status-badge status-adopted">{{ pet.status }}</span>
+        {% else %}
+        <span class="status-badge status-pending">{{ pet.status }}</span>
+        {% endif %}
+      </div>
+      <div class="card-body">
+        <div class="card-title-row">
+          <h3>{{ pet.name }}</h3>
+          <span class="meta-text">{{ pet.species }} · {{ pet.age }}</span>
+        </div>
+        <p class="breed-line">{{ pet.breed or 'Метис' }} · {{ pet.gender }}</p>
+        <p class="card-desc">{{ pet.detailed_description }}</p>
+        {% if pet.tags %}
+        <div class="tags">
+          {% for tag in pet.tags.split(',') %}
+          <span class="tag">{{ tag.strip() }}</span>
+          {% endfor %}
+        </div>
+        {% endif %}
+        <button
+          type="button"
+          class="btn-outline full-width open-pet-detail"
+          data-name="{{ pet.name }}"
+          data-species="{{ pet.species }}"
+          data-breed="{{ pet.breed or 'Метис' }}"
+          data-age="{{ pet.age }}"
+          data-gender="{{ pet.gender }}"
+          data-status="{{ pet.status }}"
+          data-photo="{{ pet.photo }}"
+          data-desc="{{ pet.detailed_description }}"
+          data-tags="{{ pet.tags or '' }}"
+        >
+          Відкрити картку
+        </button>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+</main>
+{% endblock %}

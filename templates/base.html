@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}Притулок «{{ shelter_name }}»{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="nav-container">
+      <a href="/" class="brand">
+        <span class="brand-icon">🐾</span>
+        <span>{{ shelter_name }}</span>
+      </a>
+
+      <nav class="nav-links">
+        <a href="/#animals-section">Підопічні</a>
+        <a href="/animals">Усі тварини</a>
+        <a href="/#shop-section">Товари та корм</a>
+        <a href="/#about-section">Про притулок</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button type="button" class="icon-btn" id="open-cart-btn" title="Кошик">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="9" cy="21" r="1"></circle>
+            <circle cx="20" cy="21" r="1"></circle>
+            <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+          </svg>
+          <span id="cart-count" class="badge-count">0</span>
+        </button>
+
+        {% if current_user %}
+        <a href="/dashboard" class="icon-btn account-btn">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+            <circle cx="12" cy="7" r="4"></circle>
+          </svg>
+          <span>{{ current_user.name }}</span>
+        </a>
+        {% else %}
+        <button type="button" class="icon-btn account-btn" id="open-auth-btn">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+            <circle cx="12" cy="7" r="4"></circle>
+          </svg>
+          <span>Увійти</span>
+        </button>
+        {% endif %}
+      </div>
+    </div>
+  </header>
+
+  <div id="toast-banner" class="toast-banner hidden"></div>
+
+  {% block content %}{% endblock %}
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <p>© 2026 Притулок для тварин «{{ shelter_name }}» · Турбота, відповідальність, новий дім</p>
+    </div>
+  </footer>
+
+  <!-- Модальне вікно входу / реєстрації -->
+  <div id="auth-modal" class="modal hidden">
+    <div class="modal-card">
+      <button type="button" class="modal-close" id="close-auth">×</button>
+      <div class="auth-tabs">
+        <button type="button" class="tab-btn active" data-tab="login">Вхід</button>
+        <button type="button" class="tab-btn" data-tab="register">Реєстрація</button>
+      </div>
+
+      <form action="/auth/login" method="post" id="login-form" class="auth-form">
+        <input type="email" name="email" placeholder="Електронна пошта" required />
+        <input type="password" name="password" placeholder="Пароль" required />
+        <button type="submit" class="btn-primary">Увійти в кабінет</button>
+      </form>
+
+      <form action="/auth/register" method="post" id="register-form" class="auth-form hidden">
+        <input type="text" name="name" placeholder="Ім'я та прізвище" required />
+        <input type="email" name="email" placeholder="Електронна пошта" required />
+        <input type="tel" name="phone" placeholder="Телефон (+380...)" />
+        <input type="password" name="password" placeholder="Придумайте пароль" minlength="6" required />
+        <button type="submit" class="btn-primary">Створити акаунт</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Модальне вікно деталей про тварину -->
+  <div id="pet-detail-modal" class="modal hidden">
+    <div class="modal-card modal-wide">
+      <button type="button" class="modal-close" id="close-pet-modal">×</button>
+      <div class="pet-modal-grid">
+        <img id="modal-pet-img" src="" alt="" />
+        <div class="pet-modal-info">
+          <span id="modal-pet-status" class="status-badge inline-badge"></span>
+          <h2 id="modal-pet-name"></h2>
+          <p id="modal-pet-meta" class="meta-text"></p>
+          <p id="modal-pet-desc" class="modal-desc"></p>
+          <div id="modal-pet-tags" class="tags"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модальне вікно кошика -->
+  <div id="cart-modal" class="modal hidden">
+    <div class="modal-card">
+      <button type="button" class="modal-close" id="close-cart">×</button>
+      <h3>Ваш кошик</h3>
+      <div id="cart-items-list" class="cart-list"></div>
+      <div class="cart-total-row">
+        <span>Разом:</span>
+        <strong id="cart-total-price">0 грн</strong>
+      </div>
+      <button type="button" class="btn-primary full-width" id="checkout-btn">Оформити замовлення</button>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

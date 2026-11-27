@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="hero">
+  <div class="hero-content">
+    <span class="hero-pill">Центр адопції та допомоги тваринам</span>
+    <h1>Подаруйте дім тим, хто чекає на свою людину</h1>
+    <p>
+      Знайомтеся з нашими підопічними, підтримуйте притулок якісним кормом або подайте заявку,
+      якщо тварині потрібна тимчасова чи постійна опіка.
+    </p>
+    <div class="hero-buttons">
+      <a href="/animals" class="btn-primary">Дивитись усіх тварин</a>
+      {% if current_user %}
+      <a href="/dashboard#give-pet" class="btn-secondary">Передати тварину в притулок</a>
+      {% else %}
+      <button type="button" class="btn-secondary" id="hero-auth-btn">Особистий кабінет</button>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+<main class="container">
+  <!-- Слайдер 1: Тварини -->
+  <section id="animals-section" class="section">
+    <div class="section-header-row">
+      <div>
+        <h2>Наші підопічні</h2>
+        <p class="section-sub">Гортайте картки, щоб познайомитися з тваринами притулку</p>
+      </div>
+      <div class="section-controls">
+        <a href="/animals" class="btn-outline">Дивитись усіх тварин →</a>
+        <div class="slider-arrows">
+          <button type="button" class="arrow-btn" data-carousel="pets-carousel" data-dir="-1" aria-label="Назад">‹</button>
+          <button type="button" class="arrow-btn" data-carousel="pets-carousel" data-dir="1" aria-label="Вперед">›</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="carousel-viewport" id="pets-carousel">
+      <div class="carousel-track">
+        {% for pet in pets %}
+        <article class="card pet-card">
+          <div class="card-img-wrap">
+            <img src="{{ pet.photo }}" alt="{{ pet.name }}" />
+            {% if pet.status == "Шукає дім" %}
+            <span class="status-badge status-searching">{{ pet.status }}</span>
+            {% elif pet.status == "Знайшов дім" %}
+            <span class="status-badge status-adopted">{{ pet.status }}</span>
+            {% else %}
+            <span class="status-badge status-pending">{{ pet.status }}</span>
+            {% endif %}
+          </div>
+          <div class="card-body">
+            <div class="card-title-row">
+              <h3>{{ pet.name }}</h3>
+              <span class="meta-text">{{ pet.species }} · {{ pet.age }}</span>
+            </div>
+            <p class="card-desc">{{ pet.short_description }}</p>
+            <button
+              type="button"
+              class="btn-outline full-width open-pet-detail"
+              data-name="{{ pet.name }}"
+              data-species="{{ pet.species }}"
+              data-breed="{{ pet.breed or 'Метис' }}"
+              data-age="{{ pet.age }}"
+              data-gender="{{ pet.gender }}"
+              data-status="{{ pet.status }}"
+              data-photo="{{ pet.photo }}"
+              data-desc="{{ pet.detailed_description }}"
+              data-tags="{{ pet.tags or '' }}"
+            >
+              Детальніше
+            </button>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <!-- Слайдер 2: Товари -->
+  <section id="shop-section" class="section">
+    <div class="section-header-row">
+      <div>
+        <h2>Корм та товари для тварин</h2>
+        <p class="section-sub">Замовляйте для свого улюбленця або як благодійну допомогу притулку</p>
+      </div>
+      <div class="slider-arrows">
+        <button type="button" class="arrow-btn" data-carousel="products-carousel" data-dir="-1" aria-label="Назад">‹</button>
+        <button type="button" class="arrow-btn" data-carousel="products-carousel" data-dir="1" aria-label="Вперед">›</button>
+      </div>
+    </div>
+
+    <div class="carousel-viewport" id="products-carousel">
+      <div class="carousel-track">
+        {% for product in products %}
+        <article class="card product-card">
+          <div class="card-img-wrap">
+            <img src="{{ product.photo }}" alt="{{ product.title }}" />
+            <span class="category-badge">{{ product.category }}</span>
+          </div>
+          <div class="card-body">
+            <h3>{{ product.title }}</h3>
+            <p class="card-desc">{{ product.description }}</p>
+            <div class="product-footer">
+              <span class="price">{{ "%.0f"|format(product.price) }} грн</span>
+              {% if product.in_stock %}
+              <button
+                type="button"
+                class="btn-primary btn-sm add-to-cart"
+                data-id="{{ product.id }}"
+                data-title="{{ product.title }}"
+                data-price="{{ product.price }}"
+              >
+                У кошик
+              </button>
+              {% else %}
+              <span class="out-of-stock">Немає в наявності</span>
+              {% endif %}
+            </div>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <!-- Інформаційний блок -->
+  <section id="about-section" class="info-banner">
+    <div>
+      <h2>Як працює притулок «{{ shelter_name }}»</h2>
+      <p>
+        Кожна тварина проходить ветеринарний огляд, вакцинацію та соціалізацію. Зареєструйтеся в особистому кабінеті,
+        щоб подати заявку на передачу тварини під опіку притулку або відстежувати статус своїх звернень.
+      </p>
+    </div>
+    <div class="stats-grid">
+      <div class="stat-box">
+        <strong>{{ pets|length }}</strong>
+        <span>підопічних у базі</span>
+      </div>
+      <div class="stat-box">
+        <strong>100%</strong>
+        <span>ветеринарний контроль</span>
+      </div>
+    </div>
+  </section>
+</main>
+{% endblock %}

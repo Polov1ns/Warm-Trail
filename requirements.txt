@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+jinja2
+sqlalchemy
+itsdangerous
+python-multipart
+openai
+pytest
+httpx

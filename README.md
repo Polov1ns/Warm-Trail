@@ -21,7 +21,7 @@
 Copy-Item .env.example .env
 python -m venv .venv
 .venv\Scripts\Activate.ps1
-pip install fastapi uvicorn jinja2 sqlalchemy itsdangerous python-multipart pytest httpx
+pip install -r requirements.txt
 uvicorn main:app --reload
 ```
 
@@ -36,3 +36,29 @@ pytest
 ```
 
 У типовій конфігурації використовується локальний `mock`; зовнішній API-ключ для запуску не потрібен.
+
+## Практична робота №15 — AI-оцінка сумісності
+На головній сторінці є форма попереднього оцінювання умов утримання. За замовчуванням вона працює через `mock`, не викликає мережу та не потребує ключа. Справжній провайдер — Gemini через OpenAI-сумісний API; перед його ввімкненням внесіть ключ у локальний `.env`, задайте назву моделі, ненульовий денний ліміт і актуальні ціни токенів. Значення з `.env.example` навмисно залишають денний ліміт нульовим.
+
+Увімкнення живого адаптера після погодження бюджету:
+```dotenv
+LLM_PROVIDER=openai_compat
+LLM_MODEL=gemini-3.1-flash-lite
+LLM_API_KEY=<локальний ключ Google AI Studio>
+BUDGET_DAILY_USD=<погоджений ліміт у USD>
+LLM_INPUT_USD_PER_1M_TOKENS=<актуальна ціна з Google AI Studio>
+LLM_OUTPUT_USD_PER_1M_TOKENS=<актуальна ціна з Google AI Studio>
+```
+
+Для повторення записаних відповідей без мережі використовуйте `LLM_PROVIDER=recorded` і `RECORD_MODE=replay`. Відтворення не переходить до живого провайдера, якщо запису немає.
+
+Офлайн-прогін оцінювання:
+```powershell
+python -m eval.run --target compatibility --cases eval/cases.json --k 3 --label "pr15-mock-v1" --out eval/runs/pr15-mock-v1.json
+```
+
+Живі інтеграційні тести позначені `live` і за замовчуванням пропускаються. Їх запуск потребує окремого явного дозволу:
+```powershell
+$env:LIVE_TESTS = "1"
+pytest -m live
+```

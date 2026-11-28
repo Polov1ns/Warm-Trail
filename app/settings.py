@@ -5,17 +5,24 @@ from dataclasses import dataclass
 from pathlib import Path
 
 
-ALLOWED_PROVIDERS = {"mock", "openai_compat"}
+ALLOWED_PROVIDERS = {"mock", "openai_compat", "recorded"}
 ALLOWED_FAILURE_KINDS = {"", "timeout", "rate_limit", "unavailable", "invalid_json", "mid_stream"}
+ALLOWED_RECORD_MODES = {"replay", "record", "passthrough"}
 
 
 @dataclass(frozen=True)
 class Settings:
     app_version: str
     llm_provider: str
+    llm_base_url: str
     llm_model: str
     llm_api_key: str
     llm_timeout_s: float
+    budget_daily_usd: float
+    llm_input_usd_per_1m_tokens: float
+    llm_output_usd_per_1m_tokens: float
+    record_mode: str
+    recordings_dir: str
     db_path: str
     log_file: str
     extra_index_status: str
@@ -64,18 +71,39 @@ def load_settings() -> Settings:
         timeout_s = float(os.getenv("LLM_TIMEOUT_S", "15.0"))
         mock_delay_ms = int(os.getenv("MOCK_DELAY_MS", "0"))
         mock_failure_rate = float(os.getenv("MOCK_FAILURE_RATE", "0.0"))
+        budget_daily_usd = float(os.getenv("BUDGET_DAILY_USD", "0.0"))
+        input_price = float(os.getenv("LLM_INPUT_USD_PER_1M_TOKENS", "0.0"))
+        output_price = float(os.getenv("LLM_OUTPUT_USD_PER_1M_TOKENS", "0.0"))
     except ValueError as exc:
         raise ValueError("LLM_TIMEOUT_S, MOCK_DELAY_MS та MOCK_FAILURE_RATE мають бути числами.") from exc
     failure_kind = os.getenv("MOCK_FAILURE_KIND", "").strip().lower()
+    record_mode = os.getenv("RECORD_MODE", "replay").strip().lower()
+    base_url = os.getenv(
+        "LLM_BASE_URL",
+        "https://generativelanguage.googleapis.com/v1beta/openai/",
+    ).strip()
 
     if provider not in ALLOWED_PROVIDERS:
         raise ValueError(f"LLM_PROVIDER має бути одним із: {', '.join(sorted(ALLOWED_PROVIDERS))}.")
-    if provider != "mock" and not api_key:
+    if provider == "openai_compat" and not api_key:
         raise ValueError("LLM_API_KEY обов'язковий для провайдера, відмінного від mock.")
+    if provider == "openai_compat" and not base_url:
+        raise ValueError("LLM_BASE_URL обов'язковий для OpenAI-сумісного провайдера.")
+    if record_mode not in ALLOWED_RECORD_MODES:
+        raise ValueError(f"RECORD_MODE має бути одним із: {', '.join(sorted(ALLOWED_RECORD_MODES))}.")
+    if provider == "recorded" and record_mode != "replay" and not api_key:
+        raise ValueError("LLM_API_KEY обов'язковий для запису реальних відповідей.")
     if not model:
         raise ValueError("LLM_MODEL не може бути порожнім.")
     if not math.isfinite(timeout_s) or timeout_s <= 0:
         raise ValueError("LLM_TIMEOUT_S має бути скінченним числом більше нуля.")
+    if not math.isfinite(budget_daily_usd) or budget_daily_usd < 0:
+        raise ValueError("BUDGET_DAILY_USD має бути скінченним числом не менше нуля.")
+    if any(not math.isfinite(price) or price < 0 for price in (input_price, output_price)):
+        raise ValueError("Ціни токенів мають бути скінченними числами не менше нуля.")
+    if budget_daily_usd > 0 and provider in {"openai_compat", "recorded"}:
+        if input_price <= 0 or output_price <= 0:
+            raise ValueError("Для ненульового ліміту задайте обидві ціни токенів у змінних LLM_*_USD_PER_1M_TOKENS.")
     if mock_delay_ms < 0:
         raise ValueError("MOCK_DELAY_MS не може бути від'ємним.")
     if not math.isfinite(mock_failure_rate) or not 0 <= mock_failure_rate <= 1:
@@ -84,15 +112,22 @@ def load_settings() -> Settings:
         raise ValueError(f"MOCK_FAILURE_KIND має бути одним із: {', '.join(sorted(ALLOWED_FAILURE_KINDS))}.")
     db_path = os.getenv("DB_PATH", "./warm_trail.db").strip()
     log_file = os.getenv("LOG_FILE", "./logs/app.log").strip()
-    if not db_path or not log_file:
-        raise ValueError("DB_PATH та LOG_FILE не можуть бути порожніми.")
+    recordings_dir = os.getenv("RECORDINGS_DIR", "./tests/recordings").strip()
+    if not db_path or not log_file or not recordings_dir:
+        raise ValueError("DB_PATH, LOG_FILE та RECORDINGS_DIR не можуть бути порожніми.")
 
     return Settings(
         app_version=os.getenv("APP_VERSION", "").strip() or _version_from_git(),
         llm_provider=provider,
+        llm_base_url=base_url,
         llm_model=model,
         llm_api_key=api_key,
         llm_timeout_s=timeout_s,
+        budget_daily_usd=budget_daily_usd,
+        llm_input_usd_per_1m_tokens=input_price,
+        llm_output_usd_per_1m_tokens=output_price,
+        record_mode=record_mode,
+        recordings_dir=recordings_dir,
         db_path=db_path,
         log_file=log_file,
         extra_index_status=os.getenv("EXTRA_INDEX_STATUS", "not_loaded").strip(),

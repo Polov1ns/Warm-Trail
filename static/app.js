@@ -48,6 +48,85 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  const compatibilityForm = document.getElementById("compatibility-form");
+  if (compatibilityForm) {
+    const compatibilityInput = document.getElementById("compatibility-input");
+    const compatibilityButton = document.getElementById("compatibility-submit");
+    const compatibilityResult = document.getElementById("compatibility-result");
+
+    compatibilityForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      compatibilityButton.disabled = true;
+      compatibilityButton.textContent = "Готуємо рекомендацію…";
+      compatibilityResult.classList.remove("hidden", "error", "needs-review");
+      compatibilityResult.replaceChildren();
+      const progress = document.createElement("p");
+      progress.textContent = "Перевіряємо опис і формуємо попередню оцінку.";
+      compatibilityResult.appendChild(progress);
+
+      try {
+        const response = await fetch("/api/v1/prototype/evaluate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ input_summary: compatibilityInput.value.trim() }),
+        });
+        const body = await response.json();
+        compatibilityResult.replaceChildren();
+        if (!response.ok) {
+          compatibilityResult.classList.add("error");
+          const errorMessage = document.createElement("p");
+          errorMessage.textContent = body.error?.message || "Не вдалося отримати рекомендацію. Спробуйте пізніше.";
+          compatibilityResult.appendChild(errorMessage);
+          if (body.error?.request_id) {
+            const requestId = document.createElement("small");
+            requestId.textContent = `Номер запиту: ${body.error.request_id}`;
+            compatibilityResult.appendChild(requestId);
+          }
+          return;
+        }
+
+        const evaluation = body.evaluation;
+        const heading = document.createElement("strong");
+        heading.textContent = evaluation.data_sufficient
+          ? `Попередня оцінка: ${evaluation.compatibility_verdict}`
+          : "Потрібно трохи більше інформації";
+        const summary = document.createElement("p");
+        summary.textContent = evaluation.summary;
+        compatibilityResult.append(heading, summary);
+
+        if (evaluation.recommended_pet_species) {
+          const recommendation = document.createElement("p");
+          recommendation.textContent = `Можна розглянути: ${evaluation.recommended_pet_species}`;
+          compatibilityResult.appendChild(recommendation);
+        }
+        const details = [...(evaluation.risk_flags || []), ...(evaluation.missing_information || [])];
+        if (details.length) {
+          const list = document.createElement("ul");
+          details.forEach((detail) => {
+            const item = document.createElement("li");
+            item.textContent = detail;
+            list.appendChild(item);
+          });
+          compatibilityResult.appendChild(list);
+          compatibilityResult.classList.add("needs-review");
+        }
+        const disclaimer = document.createElement("small");
+        disclaimer.textContent = "Це лише попередня рекомендація, а не рішення про адопцію.";
+        compatibilityResult.appendChild(disclaimer);
+      } catch (error) {
+        compatibilityResult.replaceChildren();
+        compatibilityResult.classList.add("error");
+        const errorMessage = document.createElement("p");
+        errorMessage.textContent = "Не вдалося з’єднатися із сервісом оцінювання. Спробуйте пізніше.";
+        compatibilityResult.appendChild(errorMessage);
+        console.error("Не вдалося виконати оцінювання сумісності.", error);
+      } finally {
+        compatibilityButton.disabled = false;
+        compatibilityButton.innerHTML = 'Отримати рекомендацію <span aria-hidden="true">→</span>';
+      }
+    });
+  }
+
   // Модальне вікно входу / реєстрації
   const authModal = document.getElementById("auth-modal");
   const openAuthBtn = document.getElementById("open-auth-btn");

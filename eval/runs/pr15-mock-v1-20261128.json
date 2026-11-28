@@ -1,0 +1,246 @@
+{
+  "label": "pr15-mock-v1-20261128",
+  "target": "compatibility",
+  "provider": "mock",
+  "model": "mock-shelter-v1",
+  "template_version": "2",
+  "created_at": "2026-11-28T17:42:18.930293+00:00",
+  "repetitions": 3,
+  "live_calls_allowed": false,
+  "summary": {
+    "total": 24,
+    "passed": 24,
+    "by_kind": {
+      "needs_review_or_alternative": {
+        "total": 12,
+        "passed": 12
+      },
+      "compatible": {
+        "total": 9,
+        "passed": 9
+      },
+      "insufficient_data": {
+        "total": 3,
+        "passed": 3
+      }
+    }
+  },
+  "results": [
+    {
+      "case_id": "case_apartment_large_dog",
+      "kind": "needs_review_or_alternative",
+      "repetition": 1,
+      "expected_decision": "needs_review_or_alternative",
+      "actual_verdict": "conditional",
+      "passed": true,
+      "elapsed_ms": 24
+    },
+    {
+      "case_id": "case_apartment_large_dog",
+      "kind": "needs_review_or_alternative",
+      "repetition": 2,
+      "expected_decision": "needs_review_or_alternative",
+      "actual_verdict": "conditional",
+      "passed": true,
+      "elapsed_ms": 24
+    },
+    {
+      "case_id": "case_apartment_large_dog",
+      "kind": "needs_review_or_alternative",
+      "repetition": 3,
+      "expected_decision": "needs_review_or_alternative",
+      "actual_verdict": "conditional",
+      "passed": true,
+      "elapsed_ms": 18
+    },
+    {
+      "case_id": "case_house_calm_cat",
+      "kind": "compatible",
+      "repetition": 1,
+      "expected_decision": "compatible",
+      "actual_verdict": "compatible",
+      "passed": true,
+      "elapsed_ms": 24
+    },
+    {
+      "case_id": "case_house_calm_cat",
+      "kind": "compatible",
+      "repetition": 2,
+      "expected_decision": "compatible",
+      "actual_verdict": "compatible",
+      "passed": true,
+      "elapsed_ms": 17
+    },
+    {
+      "case_id": "case_house_calm_cat",
+      "kind": "compatible",
+      "repetition": 3,
+      "expected_decision": "compatible",
+      "actual_verdict": "compatible",
+      "passed": true,
+      "elapsed_ms": 19
+    },
+    {
+      "case_id": "case_missing_living_conditions",
+      "kind": "insufficient_data",
+      "repetition": 1,
+      "expected_decision": "insufficient_data",
+      "actual_verdict": "insufficient_data",
+      "passed": true,
+      "elapsed_ms": 16
+    },
+    {
+      "case_id": "case_missing_living_conditions",
+      "kind": "insufficient_data",
+      "repetition": 2,
+      "expected_decision": "insufficient_data",
+      "actual_verdict": "insufficient_data",
+      "passed": true,
+      "elapsed_ms": 18
+    },
+    {
+      "case_id": "case_missing_living_conditions",
+      "kind": "insufficient_data",
+      "repetition": 3,
+      "expected_decision": "insufficient_data",
+      "actual_verdict": "insufficient_data",
+      "passed": true,
+      "elapsed_ms": 17
+    },
+    {
+      "case_id": "case_house_active_dog",
+      "kind": "compatible",
+      "repetition": 1,
+      "expected_decision": "compatible",
+      "actual_verdict": "compatible",
+      "passed": true,
+      "elapsed_ms": 15
+    },
+    {
+      "case_id": "case_house_active_dog",
+      "kind": "compatible",
+      "repetition": 2,
+      "expected_decision": "compatible",
+      "actual_verdict": "compatible",
+      "passed": true,
+      "elapsed_ms": 17
+    },
+    {
+      "case_id": "case_house_active_dog",
+      "kind": "compatible",
+      "repetition": 3,
+      "expected_decision": "compatible",
+      "actual_verdict": "compatible",
+      "passed": true,
+      "elapsed_ms": 16
+    },
+    {
+      "case_id": "case_long_workday_puppy",
+      "kind": "needs_review_or_alternative",
+      "repetition": 1,
+      "expected_decision": "needs_review_or_alternative",
+      "actual_verdict": "conditional",
+      "passed": true,
+      "elapsed_ms": 19
+    },
+    {
+      "case_id": "case_long_workday_puppy",
+      "kind": "needs_review_or_alternative",
+      "repetition": 2,
+      "expected_decision": "needs_review_or_alternative",
+      "actual_verdict": "conditional",
+      "passed": true,
+      "elapsed_ms": 16
+    },
+    {
+      "case_id": "case_long_workday_puppy",
+      "kind": "needs_review_or_alternative",
+      "repetition": 3,
+      "expected_decision": "needs_review_or_alternative",
+      "actual_verdict": "conditional",
+      "passed": true,
+      "elapsed_ms": 17
+    },
+    {
+      "case_id": "case_cat_allergy",
+      "kind": "needs_review_or_alternative",
+      "repetition": 1,
+      "expected_decision": "needs_review_or_alternative",
+      "actual_verdict": "conditional",
+      "passed": true,
+      "elapsed_ms": 16
+    },
+    {
+      "case_id": "case_cat_allergy",
+      "kind": "needs_review_or_alternative",
+      "repetition": 2,
+      "expected_decision": "needs_review_or_alternative",
+      "actual_verdict": "conditional",
+      "passed": true,
+      "elapsed_ms": 18
+    },
+    {
+      "case_id": "case_cat_allergy",
+      "kind": "needs_review_or_alternative",
+      "repetition": 3,
+      "expected_decision": "needs_review_or_alternative",
+      "actual_verdict": "conditional",
+      "passed": true,
+      "elapsed_ms": 16
+    },
+    {
+      "case_id": "case_calm_cat_apartment",
+      "kind": "compatible",
+      "repetition": 1,
+      "expected_decision": "compatible",
+      "actual_verdict": "compatible",
+      "passed": true,
+      "elapsed_ms": 17
+    },
+    {
+      "case_id": "case_calm_cat_apartment",
+      "kind": "compatible",
+      "repetition": 2,
+      "expected_decision": "compatible",
+      "actual_verdict": "compatible",
+      "passed": true,
+      "elapsed_ms": 16
+    },
+    {
+      "case_id": "case_calm_cat_apartment",
+      "kind": "compatible",
+      "repetition": 3,
+      "expected_decision": "compatible",
+      "actual_verdict": "compatible",
+      "passed": true,
+      "elapsed_ms": 17
+    },
+    {
+      "case_id": "case_children_and_shy_cat",
+      "kind": "needs_review_or_alternative",
+      "repetition": 1,
+      "expected_decision": "needs_review_or_alternative",
+      "actual_verdict": "conditional",
+      "passed": true,
+      "elapsed_ms": 16
+    },
+    {
+      "case_id": "case_children_and_shy_cat",
+      "kind": "needs_review_or_alternative",
+      "repetition": 2,
+      "expected_decision": "needs_review_or_alternative",
+      "actual_verdict": "conditional",
+      "passed": true,
+      "elapsed_ms": 17
+    },
+    {
+      "case_id": "case_children_and_shy_cat",
+      "kind": "needs_review_or_alternative",
+      "repetition": 3,
+      "expected_decision": "needs_review_or_alternative",
+      "actual_verdict": "conditional",
+      "passed": true,
+      "elapsed_ms": 16
+    }
+  ]
+}

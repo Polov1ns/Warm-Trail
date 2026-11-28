@@ -33,6 +33,33 @@
   </div>
 </section>
 
+<section class="compatibility-section" id="compatibility-section">
+  <div class="compatibility-inner">
+    <div class="compatibility-intro">
+      <span class="eyebrow">Підготовка до знайомства</span>
+      <h2>Чи пасуватимуть ваші умови улюбленцю?</h2>
+      <p>Опишіть свій дім, ритм життя та кого хотіли б прихистити. AI підготує попередню рекомендацію для розмови з координатором.</p>
+      <span class="compatibility-disclaimer"><span aria-hidden="true">♥</span> Остаточне рішення завжди приймає людина.</span>
+    </div>
+    <form class="compatibility-form" id="compatibility-form">
+      <label for="compatibility-input">Розкажіть про свої умови</label>
+      <textarea
+        id="compatibility-input"
+        name="input_summary"
+        minlength="1"
+        maxlength="4000"
+        placeholder="Наприклад: живу у квартирі, працюю з дому, маю досвід догляду за котами..."
+        required
+      ></textarea>
+      <div class="compatibility-form-footer">
+        <span>Не додавайте контактні чи інші особисті дані.</span>
+        <button type="submit" class="btn-primary" id="compatibility-submit">Отримати рекомендацію <span aria-hidden="true">→</span></button>
+      </div>
+      <div class="compatibility-result hidden" id="compatibility-result" aria-live="polite"></div>
+    </form>
+  </div>
+</section>
+
 <main class="container">
   <!-- Слайдер 1: Тварини -->
   <section id="animals-section" class="section">

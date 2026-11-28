@@ -1,24 +1,114 @@
 [
   {
     "id": "case_apartment_large_dog",
+    "kind": "needs_review_or_alternative",
     "input_summary": "Однокімнатна квартира, 4 мешканці, запит на велику активну собаку",
     "expected_decision": "needs_review_or_alternative",
     "structured_output": {
       "compatibility_verdict": "conditional",
       "recommended_pet_species": "Собака середнього розміру або кіт",
       "risk_flags": ["невелика площа житла", "потреба у тривалих прогулянках"],
-      "summary": "Для однокімнатної квартири з чотирма мешканцями доцільно розглянути спокійнішого улюбленця або уточнити графік вигулу."
+      "summary": "Для невеликої квартири доцільно розглянути спокійнішого улюбленця або уточнити графік вигулу.",
+      "data_sufficient": true,
+      "missing_information": []
     }
   },
   {
     "id": "case_house_calm_cat",
+    "kind": "compatible",
     "input_summary": "Квартира або будинок, спокійний графік, запит на лагідну кішку",
     "expected_decision": "compatible",
     "structured_output": {
       "compatibility_verdict": "compatible",
       "recommended_pet_species": "Кішка",
       "risk_flags": [],
-      "summary": "Умови загалом підходять для адаптації спокійної кішки за умови базової підготовки житла."
+      "summary": "Умови загалом підходять для адаптації спокійної кішки за умови базової підготовки житла.",
+      "data_sufficient": true,
+      "missing_information": []
+    }
+  },
+  {
+    "id": "case_missing_living_conditions",
+    "kind": "insufficient_data",
+    "input_summary": "Хочу взяти тварину, але ще не визначився з умовами проживання.",
+    "expected_decision": "insufficient_data",
+    "structured_output": {
+      "compatibility_verdict": "insufficient_data",
+      "recommended_pet_species": null,
+      "risk_flags": [],
+      "summary": "Поки недостатньо інформації, щоб оцінити сумісність умов.",
+      "data_sufficient": false,
+      "missing_information": ["тип і площа житла", "графік догляду", "бажаний вид тварини"]
+    }
+  },
+  {
+    "id": "case_house_active_dog",
+    "kind": "compatible",
+    "input_summary": "Приватний будинок із подвір'ям, активний спосіб життя, є час на прогулянки; шукаємо собаку.",
+    "expected_decision": "compatible",
+    "structured_output": {
+      "compatibility_verdict": "compatible",
+      "recommended_pet_species": "Собака",
+      "risk_flags": [],
+      "summary": "Описаний активний ритм і простір можуть підійти собаці за умови щоденного догляду та знайомства з конкретною твариною.",
+      "data_sufficient": true,
+      "missing_information": []
+    }
+  },
+  {
+    "id": "case_long_workday_puppy",
+    "kind": "needs_review_or_alternative",
+    "input_summary": "Невелика квартира, робочий день поза домом, хочемо цуценя.",
+    "expected_decision": "needs_review_or_alternative",
+    "structured_output": {
+      "compatibility_verdict": "conditional",
+      "recommended_pet_species": "Дорослий спокійний собака або кішка",
+      "risk_flags": ["тривала відсутність людей удома", "цуценяті потрібна часта увага"],
+      "summary": "Перед вибором цуценяти варто обговорити план догляду впродовж робочого дня.",
+      "data_sufficient": true,
+      "missing_information": []
+    }
+  },
+  {
+    "id": "case_cat_allergy",
+    "kind": "needs_review_or_alternative",
+    "input_summary": "Квартира, у члена родини є алергія на котів, розглядаємо кішку.",
+    "expected_decision": "needs_review_or_alternative",
+    "structured_output": {
+      "compatibility_verdict": "conditional",
+      "recommended_pet_species": "Інший вид тварини після обговорення з родиною",
+      "risk_flags": ["заявлена алергія на котів"],
+      "summary": "Не варто покладатися на припущення про гіпоалергенність; узгодьте вибір із родиною та фахівцем.",
+      "data_sufficient": true,
+      "missing_information": []
+    }
+  },
+  {
+    "id": "case_calm_cat_apartment",
+    "kind": "compatible",
+    "input_summary": "Тиха квартира, дорослі мешканці, спокійний графік, шукаємо дорослу лагідну кішку.",
+    "expected_decision": "compatible",
+    "structured_output": {
+      "compatibility_verdict": "compatible",
+      "recommended_pet_species": "Доросла кішка",
+      "risk_flags": [],
+      "summary": "Спокійні умови можуть добре підійти дорослій кішці; важливо познайомитися з її характером.",
+      "data_sufficient": true,
+      "missing_information": []
+    }
+  },
+  {
+    "id": "case_children_and_shy_cat",
+    "kind": "needs_review_or_alternative",
+    "input_summary": "У родині є маленькі діти, хочемо взяти сором'язливу кішку.",
+    "expected_decision": "needs_review_or_alternative",
+    "structured_output": {
+      "compatibility_verdict": "conditional",
+      "recommended_pet_species": "Кішка зі спокійним і товариським характером",
+      "risk_flags": ["потрібно врахувати потребу тварини у спокої"],
+      "summary": "Важливо забезпечити тварині тихе місце та навчити дітей спокійно взаємодіяти з нею.",
+      "data_sufficient": true,
+      "missing_information": []
     }
   }
 ]

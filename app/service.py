@@ -10,7 +10,9 @@ class PrototypeService:
     def __init__(self, settings: Settings, storage: PrototypeStorage):
         self.settings = settings
         self.storage = storage
-        self.orchestrator = PrototypeOrchestrator(settings, ProviderGateway(settings))
+        gateway = ProviderGateway(settings)
+        gateway.bind_storage(storage)
+        self.orchestrator = PrototypeOrchestrator(settings, gateway, storage)
 
     def run_evaluation(
         self,

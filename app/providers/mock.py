@@ -32,12 +32,13 @@ class MockProvider(BaseProvider):
         return value < rate
 
     def evaluate(self, request: ProviderRequest) -> ProviderResponse:
+        started = time.monotonic()
         if self.settings.mock_delay_ms:
             time.sleep(self.settings.mock_delay_ms / 1000)
         if self._should_fail(request):
             kind = self.settings.mock_failure_kind
             if kind == "invalid_json":
-                output = {"invalid": "mock response intentionally violates the output schema"}
+                output = '{"invalid-json":'
             else:
                 message, retryable, status_code = _FAILURE_ERRORS[kind]
                 raise ProviderError(kind, message, retryable, status_code)
@@ -55,10 +56,13 @@ class MockProvider(BaseProvider):
                 "recommended_pet_species": "Кішка або спокійний собака",
                 "risk_flags": ["потрібне уточнення індивідуальних умов"],
                 "summary": "Потрібна додаткова розмова з координатором для перевірки умов.",
+                "data_sufficient": True,
+                "missing_information": [],
             }
 
         return ProviderResponse(
             provider="mock",
             model=self.settings.llm_model,
             structured_output=output,
+            elapsed_ms=round((time.monotonic() - started) * 1000),
         )

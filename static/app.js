@@ -1,4 +1,23 @@
 document.addEventListener("DOMContentLoaded", () => {
+  function markImageUnavailable(image) {
+    image.classList.add("image-unavailable");
+    image.parentElement?.classList.add("image-missing");
+  }
+
+  function setImageSource(image, source) {
+    image.classList.remove("image-unavailable");
+    image.parentElement?.classList.remove("image-missing");
+    image.addEventListener("error", () => markImageUnavailable(image), { once: true });
+    image.src = source;
+    if (image.complete && !image.naturalWidth) markImageUnavailable(image);
+  }
+
+  document.querySelectorAll("img[src]").forEach((image) => {
+    if (!image.getAttribute("src")) return;
+    image.addEventListener("error", () => markImageUnavailable(image), { once: true });
+    if (image.complete && !image.naturalWidth) markImageUnavailable(image);
+  });
+
   // Повідомлення з URL-параметрів
   const params = new URLSearchParams(window.location.search);
   const toast = document.getElementById("toast-banner");
@@ -69,7 +88,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.querySelectorAll(".open-pet-detail").forEach((btn) => {
     btn.addEventListener("click", () => {
-      document.getElementById("modal-pet-img").src = btn.dataset.photo;
+      const petImage = document.getElementById("modal-pet-img");
+      setImageSource(petImage, btn.dataset.photo);
+      petImage.alt = btn.dataset.name;
       document.getElementById("modal-pet-name").textContent = btn.dataset.name;
       document.getElementById("modal-pet-meta").textContent = `${btn.dataset.species} · ${btn.dataset.breed} · ${btn.dataset.age} · ${btn.dataset.gender}`;
       document.getElementById("modal-pet-desc").textContent = btn.dataset.desc;
@@ -95,8 +116,71 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
+  const catalogGrid = document.getElementById("catalog-grid");
+  if (catalogGrid) {
+    const cards = [...catalogGrid.querySelectorAll(".catalog-pet-card")];
+    const searchInput = document.getElementById("pet-search");
+    const count = document.getElementById("pet-count");
+    const emptyState = document.getElementById("catalog-empty");
+    let activeSpecies = "all";
+
+    function speciesKind(value) {
+      const species = value.toLocaleLowerCase("uk");
+      if (species.includes("соб") || species.includes("пес")) return "dog";
+      if (species.includes("кіт") || species.includes("кіш") || species.includes("кот")) return "cat";
+      return "other";
+    }
+
+    function filterCatalog() {
+      const query = searchInput.value.trim().toLocaleLowerCase("uk");
+      let visibleCount = 0;
+      cards.forEach((card) => {
+        const matchesSpecies = activeSpecies === "all" || speciesKind(card.dataset.species) === activeSpecies;
+        const matchesQuery = !query || card.innerText.toLocaleLowerCase("uk").includes(query);
+        const visible = matchesSpecies && matchesQuery;
+        card.classList.toggle("hidden", !visible);
+        if (visible) visibleCount += 1;
+      });
+      count.textContent = visibleCount;
+      emptyState.classList.toggle("hidden", visibleCount > 0);
+    }
+
+    document.querySelectorAll("[data-species-filter]").forEach((button) => {
+      button.addEventListener("click", () => {
+        activeSpecies = button.dataset.speciesFilter;
+        document.querySelectorAll("[data-species-filter]").forEach((tab) => {
+          const active = tab === button;
+          tab.classList.toggle("active", active);
+          tab.setAttribute("aria-pressed", String(active));
+        });
+        filterCatalog();
+      });
+    });
+    searchInput.addEventListener("input", filterCatalog);
+    document.getElementById("clear-pet-search").addEventListener("click", () => {
+      searchInput.value = "";
+      activeSpecies = "all";
+      document.querySelectorAll("[data-species-filter]").forEach((tab) => {
+        const active = tab.dataset.speciesFilter === "all";
+        tab.classList.toggle("active", active);
+        tab.setAttribute("aria-pressed", String(active));
+      });
+      filterCatalog();
+      searchInput.focus();
+    });
+  }
+
   // Кошик (localStorage)
-  let cart = JSON.parse(localStorage.getItem("warm_trail_cart") || "[]");
+  let cart;
+  try {
+    const storedCart = JSON.parse(localStorage.getItem("warm_trail_cart") || "[]");
+    cart = Array.isArray(storedCart)
+      ? storedCart.filter((item) => item && typeof item.title === "string" && Number.isFinite(Number(item.price)) && Number(item.price) >= 0)
+      : [];
+  } catch (error) {
+    console.warn("Не вдалося прочитати локальний кошик; його буде очищено.", error);
+    cart = [];
+  }
   const cartCount = document.getElementById("cart-count");
   const cartModal = document.getElementById("cart-modal");
   const openCartBtn = document.getElementById("open-cart-btn");
@@ -127,11 +211,16 @@ document.addEventListener("DOMContentLoaded", () => {
       if (!cart.length) {
         list.innerHTML = '<p class="meta-text">Кошик порожній.</p>';
       } else {
-        cart.forEach((item, idx) => {
-          total += item.price;
+        cart.forEach((item) => {
+          const price = Number(item.price);
+          total += price;
           const row = document.createElement("div");
           row.className = "cart-row";
-          row.innerHTML = `<span>${item.title}</span><strong>${item.price} грн</strong>`;
+          const title = document.createElement("span");
+          title.textContent = item.title;
+          const itemPrice = document.createElement("strong");
+          itemPrice.textContent = `${price} грн`;
+          row.append(title, itemPrice);
           list.appendChild(row);
         });
       }

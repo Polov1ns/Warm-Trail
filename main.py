@@ -1,4 +1,6 @@
 from contextlib import asynccontextmanager
+import time
+
 from fastapi import FastAPI, Request, Depends, Form, HTTPException
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
@@ -9,20 +11,35 @@ from database import engine, SessionLocal, get_db, Base
 from models import User, Pet, Product, ShelterRequest
 from auth import hash_password, verify_password, create_session_token, get_current_user
 from seed import seed_database
+from app.routes import router as prototype_router
+from app.service import PrototypeService
+from app.settings import load_settings
+from app.storage import PrototypeStorage
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    settings = load_settings()
+    app.state.settings = settings
+    app.state.started_at = time.monotonic()
+    prototype_storage = PrototypeStorage(settings)
+    prototype_storage.initialize()
+    app.state.prototype_storage = prototype_storage
+    app.state.prototype_service = PrototypeService(settings, prototype_storage)
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
         seed_database(db)
     finally:
         db.close()
-    yield
+    try:
+        yield
+    finally:
+        prototype_storage.close()
 
 
 app = FastAPI(title="Притулок «Теплий Слід»", lifespan=lifespan)
+app.include_router(prototype_router)
 
 app.mount("/static", StaticFiles(directory="static"), name="static")
 templates = Jinja2Templates(directory="templates")

@@ -2,19 +2,32 @@
 
 {% block content %}
 <section class="hero">
-  <div class="hero-content">
-    <span class="hero-pill">Центр адопції та допомоги тваринам</span>
-    <h1>Подаруйте дім тим, хто чекає на свою людину</h1>
-    <p>
-      Знайомтеся з нашими підопічними, підтримуйте притулок якісним кормом або подайте заявку,
-      якщо тварині потрібна тимчасова чи постійна опіка.
-    </p>
-    <div class="hero-buttons">
-      <a href="/animals" class="btn-primary">Дивитись усіх тварин</a>
-      {% if current_user %}
-      <a href="/dashboard#give-pet" class="btn-secondary">Передати тварину в притулок</a>
+  <div class="hero-inner">
+    <div class="hero-content">
+      <span class="hero-pill"><span aria-hidden="true">✦</span> Дім, де починається нова історія</span>
+      <h1>На кожну лапу чекає своя людина</h1>
+      <p>Познайомтеся з підопічними, знайдіть друга або підтримайте тих, хто ще шукає родину.</p>
+      <div class="hero-buttons">
+        <a href="/animals" class="btn-primary">Знайти друга <span aria-hidden="true">→</span></a>
+        {% if current_user %}
+        <a href="/dashboard#give-pet" class="btn-secondary">Звернутися до притулку</a>
+        {% else %}
+        <button type="button" class="btn-secondary" id="hero-auth-btn">Особистий кабінет</button>
+        {% endif %}
+      </div>
+      <div class="hero-note"><span class="hero-note-icon" aria-hidden="true">♥</span> Знайомство, турбота та відповідальне прилаштування</div>
+    </div>
+    <div class="hero-visual">
+      {% if pets %}
+      <img class="hero-photo" src="{{ pets[0].photo }}" alt="Підопічний притулку {{ pets[0].name }}" />
+      <div class="hero-pet-card">
+        <span class="hero-pet-label">Знайомтеся ближче</span>
+        <strong>{{ pets[0].name }}</strong>
+        <span>{{ pets[0].species }} · {{ pets[0].age }}</span>
+      </div>
+      <span class="hero-sticker" aria-hidden="true">🐾</span>
       {% else %}
-      <button type="button" class="btn-secondary" id="hero-auth-btn">Особистий кабінет</button>
+      <div class="hero-empty-visual" aria-hidden="true"><span>🐾</span></div>
       {% endif %}
     </div>
   </div>
@@ -26,7 +39,7 @@
     <div class="section-header-row">
       <div>
         <h2>Наші підопічні</h2>
-        <p class="section-sub">Гортайте картки, щоб познайомитися з тваринами притулку</p>
+        <p class="section-sub">Знайдіть друга серед тих, хто шукає родину</p>
       </div>
       <div class="section-controls">
         <a href="/animals" class="btn-outline">Дивитись усіх тварин →</a>
@@ -84,7 +97,7 @@
     <div class="section-header-row">
       <div>
         <h2>Корм та товари для тварин</h2>
-        <p class="section-sub">Замовляйте для свого улюбленця або як благодійну допомогу притулку</p>
+        <p class="section-sub">Потрібне для вашого улюбленця або допомога притулку</p>
       </div>
       <div class="slider-arrows">
         <button type="button" class="arrow-btn" data-carousel="products-carousel" data-dir="-1" aria-label="Назад">‹</button>

@@ -4,28 +4,57 @@
 
 {% block content %}
 <main class="container">
-  <div class="catalog-header">
-    <div>
+  <section class="catalog-intro">
+    <div class="catalog-intro-copy">
       <a href="/" class="back-link">← На головну</a>
-      <h1>Повний каталог тварин</h1>
-      <p class="section-sub">Оберіть фільтр за статусом або відкрийте детальну картку улюбленця</p>
+      <span class="eyebrow">Знайомство, що змінює життя</span>
+      <h1>Знайди свого друга</h1>
+      <p class="section-sub">У кожного з них свій характер і своя історія. Можливо, саме тут чекає на тебе.</p>
+    </div>
+    <div class="catalog-intro-note">
+      <span class="catalog-note-icon" aria-hidden="true">♥</span>
+      <span>Знайомтеся у своєму темпі.<br /><strong>Найкращі зустрічі починаються з турботи.</strong></span>
+    </div>
+  </section>
+
+  <section class="catalog-tools" aria-label="Пошук і фільтри тварин">
+    <div class="catalog-toolbar">
+      <div class="species-tabs" role="group" aria-label="Вид тварини">
+        <button type="button" class="species-tab active" data-species-filter="all" aria-pressed="true">Усі друзі</button>
+        <button type="button" class="species-tab" data-species-filter="dog" aria-pressed="false"><span aria-hidden="true">🐕</span> Собаки</button>
+        <button type="button" class="species-tab" data-species-filter="cat" aria-pressed="false"><span aria-hidden="true">🐈</span> Коти</button>
+        <button type="button" class="species-tab" data-species-filter="other" aria-pressed="false">Інші</button>
+      </div>
+      <label class="catalog-search">
+        <span class="search-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="10.8" cy="10.8" r="6.8"></circle>
+            <path d="m16 16 4.5 4.5"></path>
+          </svg>
+        </span>
+        <input id="pet-search" type="search" placeholder="Ім'я, порода або характер" autocomplete="off" />
+      </label>
     </div>
 
-    <div class="filter-pills">
-      {% for st in ["Усі", "Шукає дім", "Під питанням", "Знайшов дім"] %}
-      <a
-        href="/animals?status={{ st }}"
-        class="filter-pill {% if selected_status == st %}active{% endif %}"
-      >
-        {{ st }}
-      </a>
-      {% endfor %}
+    <div class="catalog-filter-row">
+      <div class="filter-pills" aria-label="Статус прилаштування">
+        {% for st in ["Усі", "Шукає дім", "Під питанням", "Знайшов дім"] %}
+        <a
+          href="/animals?status={{ st }}"
+          class="filter-pill {% if selected_status == st %}active{% endif %}"
+          {% if selected_status == st %}aria-current="page"{% endif %}
+        >
+          {{ st }}
+        </a>
+        {% endfor %}
+      </div>
+      <p class="catalog-count" aria-live="polite"><strong id="pet-count">{{ pets|length }}</strong> підопічних</p>
     </div>
-  </div>
+  </section>
 
-  <div class="catalog-grid">
+  <div class="catalog-grid" id="catalog-grid">
     {% for pet in pets %}
-    <article class="card pet-card">
+    <article class="card pet-card catalog-pet-card" data-species="{{ pet.species }}">
       <div class="card-img-wrap">
         <img src="{{ pet.photo }}" alt="{{ pet.name }}" />
         {% if pet.status == "Шукає дім" %}
@@ -35,14 +64,15 @@
         {% else %}
         <span class="status-badge status-pending">{{ pet.status }}</span>
         {% endif %}
+        <span class="pet-photo-mark" aria-hidden="true">🐾</span>
       </div>
       <div class="card-body">
-        <div class="card-title-row">
+        <div class="catalog-pet-heading">
           <h3>{{ pet.name }}</h3>
-          <span class="meta-text">{{ pet.species }} · {{ pet.age }}</span>
+          <span class="catalog-pet-age">{{ pet.age }}</span>
         </div>
-        <p class="breed-line">{{ pet.breed or 'Метис' }} · {{ pet.gender }}</p>
-        <p class="card-desc">{{ pet.detailed_description }}</p>
+        <p class="catalog-pet-meta">{{ pet.species }} <span aria-hidden="true">·</span> {{ pet.breed or 'Метис' }} <span aria-hidden="true">·</span> {{ pet.gender }}</p>
+        <p class="card-desc">{{ pet.short_description or pet.detailed_description }}</p>
         {% if pet.tags %}
         <div class="tags">
           {% for tag in pet.tags.split(',') %}
@@ -68,6 +98,12 @@
       </div>
     </article>
     {% endfor %}
+    <div id="catalog-empty" class="catalog-empty hidden">
+      <span aria-hidden="true">🐾</span>
+      <h2>Поки нікого не знайшли</h2>
+      <p>Спробуйте змінити пошук або обрати інший фільтр.</p>
+      <button type="button" class="btn-outline" id="clear-pet-search">Очистити пошук</button>
+    </div>
   </div>
 </main>
 {% endblock %}

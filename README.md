@@ -8,13 +8,31 @@
 
 ## Документація проєкту
 * [Паспорт проєкту](docs/passport.md)
+* [Архітектура](docs/architecture.md)
+* [API-контракти](docs/api.md)
 * [Backlog (ПР14–ПР20)](docs/backlog.md)
+* [Архітектурні рішення](docs/adr/)
 * [Набір прикладів для оцінювання](eval/cases.json)
 * [Журнал використання AI](AI_USAGE.md)
 
 ## Локальний запуск
-```bash
+З чистого клону виконайте команди з кореня репозиторію в PowerShell:
+```powershell
+Copy-Item .env.example .env
 python -m venv .venv
 .venv\Scripts\Activate.ps1
-pip install fastapi uvicorn jinja2 sqlalchemy itsdangerous python-multipart
+pip install fastapi uvicorn jinja2 sqlalchemy itsdangerous python-multipart pytest httpx
 uvicorn main:app --reload
+```
+
+Перевірте готовність API в іншому терміналі:
+```powershell
+Invoke-RestMethod http://127.0.0.1:8000/api/health
+```
+
+Запуск тестів:
+```powershell
+pytest
+```
+
+У типовій конфігурації використовується локальний `mock`; зовнішній API-ключ для запуску не потрібен.

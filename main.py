@@ -1,20 +1,32 @@
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+import re
 import time
+import uuid
 
-from fastapi import FastAPI, Request, Depends, Form, HTTPException
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi import BackgroundTasks, FastAPI, Request, Depends, Form, HTTPException
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from database import engine, SessionLocal, get_db, Base
-from models import User, Pet, Product, ShelterRequest
+import database
+from database import get_db, Base
+from models import AIChatMessage, User, Pet, Product, ProductReview, ShelterRequest
 from auth import hash_password, verify_password, create_session_token, get_current_user
 from seed import seed_database
+from app.chat_routes import router as chat_router
+from app.migrations import migrate_review_table
+from app.review_moderation import moderate_review_background, moderate_review_sync
 from app.routes import router as prototype_router
+from app.schemas import ErrorResponse
 from app.service import PrototypeService
 from app.settings import load_settings
 from app.storage import PrototypeStorage
+from app.telemetry import log_event, new_request_id
+from app.ui_contract import build_ui_contract
 
 
 @asynccontextmanager
@@ -22,12 +34,14 @@ async def lifespan(app: FastAPI):
     settings = load_settings()
     app.state.settings = settings
     app.state.started_at = time.monotonic()
+    database.configure_database(settings.db_path)
     prototype_storage = PrototypeStorage(settings)
     prototype_storage.initialize()
     app.state.prototype_storage = prototype_storage
     app.state.prototype_service = PrototypeService(settings, prototype_storage)
-    Base.metadata.create_all(bind=engine)
-    db = SessionLocal()
+    Base.metadata.create_all(bind=database.engine)
+    migrate_review_table(database.engine)
+    db = database.SessionLocal()
     try:
         seed_database(db)
     finally:
@@ -40,9 +54,38 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Притулок «Теплий Слід»", lifespan=lifespan)
 app.include_router(prototype_router)
+app.include_router(chat_router)
 
 app.mount("/static", StaticFiles(directory="static"), name="static")
 templates = Jinja2Templates(directory="templates")
+
+
+@app.exception_handler(RequestValidationError)
+async def request_validation_error(request: Request, exc: RequestValidationError):
+    request_id = new_request_id()
+    errors_by_field: dict[str, list[str]] = {}
+    for error in exc.errors():
+        location = error.get("loc", ())
+        field = str(location[-1]) if location else "request"
+        errors_by_field.setdefault(field, []).append("Перевірте введене значення.")
+    if hasattr(request.app.state, "settings"):
+        log_event(
+            request.app.state.settings,
+            request_id,
+            "controller",
+            "request_validation_failed",
+            fields=list(errors_by_field),
+        )
+    body = ErrorResponse(
+        error={
+            "kind": "validation",
+            "message": "Перевірте поля форми та спробуйте ще раз.",
+            "retryable": False,
+            "request_id": request_id,
+            "fields": errors_by_field,
+        }
+    )
+    return JSONResponse(status_code=422, content=body.model_dump(exclude_none=True))
 
 DEFAULT_PET_PHOTO = "https://images.unsplash.com/photo-1548199973-03cce0bbc87b?auto=format&fit=crop&w=800&q=80"
 DEFAULT_PRODUCT_PHOTO = "https://images.unsplash.com/photo-1589924691995-400dc9ecc119?auto=format&fit=crop&w=800&q=80"
@@ -56,6 +99,13 @@ def home(
 ):
     pets = db.query(Pet).order_by(Pet.id.desc()).all()
     products = db.query(Product).order_by(Product.id.desc()).all()
+    reviews = (
+        db.query(ProductReview)
+        .filter(ProductReview.moderation_status == "published")
+        .order_by(ProductReview.created_at.desc(), ProductReview.id.desc())
+        .limit(9)
+        .all()
+    )
     return templates.TemplateResponse(
         request=request,
         name="index.html",
@@ -63,7 +113,10 @@ def home(
             "shelter_name": "Теплий Слід",
             "pets": pets,
             "products": products,
+            "reviews": reviews,
             "current_user": current_user,
+            "ui_limits": build_ui_contract(),
+            "review_idempotency_key": str(uuid.uuid4()),
         },
     )
 
@@ -87,42 +140,66 @@ def animals_catalog(
             "pets": pets,
             "selected_status": status,
             "current_user": current_user,
+            "ui_limits": build_ui_contract(),
         },
     )
 
 
 @app.post("/auth/register")
 def register(
+    request: Request,
     name: str = Form(...),
     email: str = Form(...),
     phone: str = Form(""),
     password: str = Form(...),
     db: Session = Depends(get_db),
 ):
+    clean_name = name.strip()
     clean_email = email.strip().lower()
+    clean_phone = phone.strip()
+    if (
+        not clean_name
+        or len(clean_name) > 120
+        or len(clean_email) > 180
+        or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", clean_email)
+        or len(clean_phone) > 40
+        or not 6 <= len(password) <= 128
+    ):
+        return RedirectResponse(url="/?auth_error=invalid_registration", status_code=303)
     existing = db.query(User).filter(User.email == clean_email).first()
     if existing:
         return RedirectResponse(url="/?auth_error=email_exists", status_code=303)
 
     user = User(
-        name=name.strip(),
+        name=clean_name,
         email=clean_email,
-        phone=phone.strip() or None,
+        phone=clean_phone or None,
         password_hash=hash_password(password),
         role="user",
     )
     db.add(user)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        return RedirectResponse(url="/?auth_error=email_exists", status_code=303)
     db.refresh(user)
 
     token = create_session_token(user.id)
     response = RedirectResponse(url="/dashboard", status_code=303)
-    response.set_cookie(key="session_token", value=token, httponly=True, samesite="lax")
+    response.set_cookie(
+        key="session_token",
+        value=token,
+        httponly=True,
+        samesite="lax",
+        secure=request.url.scheme == "https",
+    )
     return response
 
 
 @app.post("/auth/login")
 def login(
+    request: Request,
     email: str = Form(...),
     password: str = Form(...),
     db: Session = Depends(get_db),
@@ -134,8 +211,89 @@ def login(
 
     token = create_session_token(user.id)
     response = RedirectResponse(url="/dashboard", status_code=303)
-    response.set_cookie(key="session_token", value=token, httponly=True, samesite="lax")
+    response.set_cookie(
+        key="session_token",
+        value=token,
+        httponly=True,
+        samesite="lax",
+        secure=request.url.scheme == "https",
+    )
     return response
+
+
+def _review_redirect_msg(moderation_status: str) -> str:
+    if moderation_status == "removed":
+        return "review_rejected"
+    if moderation_status == "manual_review":
+        return "review_pending_manual"
+    return "review_added"
+
+
+@app.post("/reviews")
+def create_product_review(
+    request: Request,
+    background_tasks: BackgroundTasks,
+    product_id: int = Form(...),
+    rating: int = Form(...),
+    text: str = Form(""),
+    idempotency_key: str | None = Form(None),
+    db: Session = Depends(get_db),
+    current_user: User | None = Depends(get_current_user),
+):
+    if not current_user:
+        return RedirectResponse(url="/?auth_error=login_required#reviews", status_code=303)
+    review_text = text.strip()
+    if idempotency_key:
+        try:
+            normalized_key = str(uuid.UUID(idempotency_key))
+        except ValueError:
+            return RedirectResponse(url="/?msg=review_invalid#reviews", status_code=303)
+    else:
+        normalized_key = str(uuid.uuid4())
+    if not 1 <= rating <= 5 or len(review_text) > 2000:
+        return RedirectResponse(url="/?msg=review_invalid#reviews", status_code=303)
+    existing_review = (
+        db.query(ProductReview)
+        .filter_by(user_id=current_user.id, idempotency_key=normalized_key)
+        .first()
+    )
+    if existing_review:
+        return RedirectResponse(url=f"/?msg={_review_redirect_msg(existing_review.moderation_status)}#reviews", status_code=303)
+    product = db.query(Product).filter(Product.id == product_id).first()
+    if not product:
+        raise HTTPException(status_code=404, detail="Товар не знайдено")
+    review = ProductReview(
+        user_id=current_user.id,
+        product_id=product.id,
+        idempotency_key=normalized_key,
+        rating=rating,
+        text=review_text or None,
+        moderation_status="pending",
+    )
+    db.add(review)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        existing_review = (
+            db.query(ProductReview)
+            .filter_by(user_id=current_user.id, idempotency_key=normalized_key)
+            .first()
+        )
+        if existing_review:
+            return RedirectResponse(url=f"/?msg={_review_redirect_msg(existing_review.moderation_status)}#reviews", status_code=303)
+        raise
+    settings = request.app.state.settings
+    prototype_storage: PrototypeStorage = request.app.state.prototype_storage
+    moderated = moderate_review_sync(
+
+        review.id,
+        settings,
+        prototype_storage,
+        db,
+    )
+    msg_key = _review_redirect_msg(moderated.moderation_status if moderated else "manual_review")
+    return RedirectResponse(url=f"/?msg={msg_key}#reviews", status_code=303)
 
 
 @app.post("/auth/logout")
@@ -164,10 +322,17 @@ def dashboard(
     all_requests = []
     all_pets = []
     all_products = []
+    flagged_reviews = []
     if current_user.role == "admin":
         all_requests = db.query(ShelterRequest).order_by(ShelterRequest.created_at.desc()).all()
         all_pets = db.query(Pet).order_by(Pet.id.desc()).all()
         all_products = db.query(Product).order_by(Product.id.desc()).all()
+        flagged_reviews = (
+            db.query(ProductReview)
+            .filter(ProductReview.moderation_status.in_(("removed", "manual_review")))
+            .order_by(ProductReview.created_at.desc())
+            .all()
+        )
 
     return templates.TemplateResponse(
         request=request,
@@ -179,6 +344,8 @@ def dashboard(
             "all_requests": all_requests,
             "all_pets": all_pets,
             "all_products": all_products,
+            "flagged_reviews": flagged_reviews,
+            "ui_limits": build_ui_contract(),
         },
     )
 
@@ -237,6 +404,43 @@ def require_admin(current_user: User | None = Depends(get_current_user)) -> User
     if not current_user or current_user.role != "admin":
         raise HTTPException(status_code=403, detail="Доступ заборонено")
     return current_user
+
+
+@app.post("/admin/reviews/{review_id}/approve")
+def admin_approve_review(
+    review_id: int,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    review = db.query(ProductReview).filter(ProductReview.id == review_id).first()
+    if review is None:
+        raise HTTPException(status_code=404, detail="Відгук не знайдено")
+    previous_reason = review.moderation_reason
+    review.moderation_status = "published"
+    review.moderated_at = datetime.now(timezone.utc)
+    review.moderation_reason = (
+        f"Менеджер підтвердив публікацію. Причина автоматичного сигналу: {previous_reason}"
+        if previous_reason
+        else "Менеджер підтвердив публікацію."
+    )
+    db.commit()
+    return RedirectResponse(url="/dashboard?msg=review_approved", status_code=303)
+
+
+@app.post("/admin/reviews/{review_id}/remove")
+def admin_remove_review(
+    review_id: int,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    review = db.query(ProductReview).filter(ProductReview.id == review_id).first()
+    if review is None:
+        raise HTTPException(status_code=404, detail="Відгук не знайдено")
+    review.moderation_status = "removed"
+    review.moderated_at = datetime.now(timezone.utc)
+    review.moderation_reason = "Менеджер підтвердив приховування після ручного перегляду."
+    db.commit()
+    return RedirectResponse(url="/dashboard?msg=review_removed", status_code=303)
 
 
 @app.post("/admin/requests/{req_id}/approve")
@@ -369,6 +573,9 @@ def admin_delete_product(
 ):
     product = db.query(Product).filter(Product.id == product_id).first()
     if product:
+        db.query(ProductReview).filter(ProductReview.product_id == product_id).delete(
+            synchronize_session=False
+        )
         db.delete(product)
         db.commit()
     return RedirectResponse(url="/dashboard?msg=product_deleted", status_code=303)

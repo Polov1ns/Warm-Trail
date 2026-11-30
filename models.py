@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from sqlalchemy import Column, Integer, String, Text, Boolean, Float, DateTime, ForeignKey
+from sqlalchemy import CheckConstraint, Column, Integer, String, Text, Boolean, Float, DateTime, ForeignKey, UniqueConstraint
 from sqlalchemy.orm import relationship
 from database import Base
 
@@ -44,6 +44,57 @@ class Product(Base):
     price = Column(Float, nullable=False)
     photo = Column(String(500), nullable=False)
     in_stock = Column(Boolean, default=True, nullable=False)
+
+
+class ProductReview(Base):
+    __tablename__ = "product_reviews"
+    __table_args__ = (
+        CheckConstraint("rating >= 1 AND rating <= 5", name="check_review_rating"),
+        UniqueConstraint("user_id", "idempotency_key", name="uq_review_user_idempotency"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    product_id = Column(Integer, ForeignKey("products.id"), nullable=False)
+    idempotency_key = Column(String(36), nullable=True)
+    rating = Column(Integer, nullable=False)
+    text = Column(Text, nullable=True)
+    moderation_status = Column(String(24), nullable=False, default="pending", server_default="pending")
+    moderation_reason = Column(Text, nullable=True)
+    sentiment = Column(String(16), nullable=True)
+    moderation_flags = Column(Text, nullable=True)
+    moderated_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
+
+    user = relationship("User")
+    product = relationship("Product")
+
+
+class AIChatTurn(Base):
+    __tablename__ = "ai_chat_turns"
+    __table_args__ = (UniqueConstraint("user_id", "idempotency_key", name="uq_ai_chat_user_idempotency"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    idempotency_key = Column(String(36), nullable=False)
+    request_id = Column(String(36), nullable=False)
+    user_text = Column(Text, nullable=False)
+    status = Column(String(16), nullable=False, default="pending")
+    response_json = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
+
+
+class AIChatMessage(Base):
+    __tablename__ = "ai_chat_messages"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    role = Column(String(16), nullable=False)
+    content = Column(Text, nullable=False)
+    metadata_json = Column(Text, nullable=True)
+    request_id = Column(String(36), nullable=True)
+    idempotency_key = Column(String(36), nullable=True)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
 
 
 class ShelterRequest(Base):

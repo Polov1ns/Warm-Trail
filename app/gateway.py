@@ -35,26 +35,27 @@ class ProviderGateway:
         )
         estimated_cost = 0.0
         if makes_live_calls:
-            if self.storage is None:
-                raise RuntimeError("Для контролю денного бюджету шлюз має бути підключений до сховища.")
-            prompt_text = "\n".join(message.content for message in request.messages)
-            input_tokens = int(
-                request.generation_parameters.get(
-                    "input_token_budget",
-                    ceil(len(prompt_text) / 3),
+            if not self.settings.gemini_free_tier_only:
+                if self.storage is None:
+                    raise RuntimeError("Для контролю денного бюджету шлюз має бути підключений до сховища.")
+                prompt_text = "\n".join(message.content for message in request.messages)
+                input_tokens = int(
+                    request.generation_parameters.get(
+                        "input_token_budget",
+                        ceil(len(prompt_text) / 3),
+                    )
                 )
-            )
-            output_tokens = int(request.generation_parameters.get("max_tokens", 700))
-            estimated_cost = (
-                input_tokens * self.settings.llm_input_usd_per_1m_tokens
-                + output_tokens * self.settings.llm_output_usd_per_1m_tokens
-            ) / 1_000_000
-            if not self.storage.reserve_live_call(request.request_id, estimated_cost):
-                raise ProviderError(
-                    "budget",
-                    "Денний бюджет AI-викликів вичерпано або вимкнено.",
-                    status_code=503,
-                )
+                output_tokens = int(request.generation_parameters.get("max_tokens", 700))
+                estimated_cost = (
+                    input_tokens * self.settings.llm_input_usd_per_1m_tokens
+                    + output_tokens * self.settings.llm_output_usd_per_1m_tokens
+                ) / 1_000_000
+                if not self.storage.reserve_live_call(request.request_id, estimated_cost):
+                    raise ProviderError(
+                        "budget",
+                        "Денний бюджет AI-викликів вичерпано або вимкнено.",
+                        status_code=503,
+                    )
         log_event(
             self.settings,
             request.request_id,
@@ -71,6 +72,8 @@ class ProviderGateway:
         try:
             response = provider.evaluate(request)
         except ProviderError as exc:
+            if makes_live_calls and not self.settings.gemini_free_tier_only and self.storage is not None:
+                self.storage.release_live_call(request.request_id)
             log_event(
                 self.settings,
                 request.request_id,
@@ -79,7 +82,7 @@ class ProviderGateway:
                 kind=exc.kind,
             )
             raise
-        if makes_live_calls and self.storage is not None:
+        if makes_live_calls and not self.settings.gemini_free_tier_only and self.storage is not None:
             actual_cost = response.cost_usd if response.input_tokens or response.output_tokens else estimated_cost
             self.storage.settle_live_call(request.request_id, actual_cost)
         log_event(

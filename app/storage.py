@@ -201,3 +201,10 @@ class PrototypeStorage:
             )
             if result.rowcount != 1:
                 raise RuntimeError("Не знайдено резервування бюджету для AI-виклику.")
+
+    def release_live_call(self, request_id: str) -> None:
+        with self._connection() as connection:
+            connection.execute(
+                "DELETE FROM prototype_budget_reservations WHERE request_id = ? AND state = 'reserved'",
+                (request_id,),
+            )

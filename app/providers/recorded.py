@@ -24,6 +24,9 @@ def recording_key(settings: Settings, request: ProviderRequest) -> str:
         "messages": [message.model_dump() for message in request.messages],
         "parameters": request.generation_parameters,
         "template_version": request.template_version,
+        "task": request.task,
+        "output_schema_name": request.output_schema_name,
+        "output_schema": request.output_schema,
     }
     encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()

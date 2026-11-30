@@ -47,7 +47,7 @@
         id="compatibility-input"
         name="input_summary"
         minlength="1"
-        maxlength="4000"
+        maxlength="{{ ui_limits.prototype_input_max_length }}"
         placeholder="Наприклад: живу у квартирі, працюю з дому, маю досвід догляду за котами..."
         required
       ></textarea>
@@ -70,52 +70,52 @@
       </div>
       <div class="section-controls">
         <a href="/animals" class="btn-outline">Дивитись усіх тварин →</a>
-        <div class="slider-arrows">
-          <button type="button" class="arrow-btn" data-carousel="pets-carousel" data-dir="-1" aria-label="Назад">‹</button>
-          <button type="button" class="arrow-btn" data-carousel="pets-carousel" data-dir="1" aria-label="Вперед">›</button>
-        </div>
       </div>
     </div>
 
-    <div class="carousel-viewport" id="pets-carousel">
-      <div class="carousel-track">
-        {% for pet in pets %}
-        <article class="card pet-card">
-          <div class="card-img-wrap">
-            <img src="{{ pet.photo }}" alt="{{ pet.name }}" />
-            {% if pet.status == "Шукає дім" %}
-            <span class="status-badge status-searching">{{ pet.status }}</span>
-            {% elif pet.status == "Знайшов дім" %}
-            <span class="status-badge status-adopted">{{ pet.status }}</span>
-            {% else %}
-            <span class="status-badge status-pending">{{ pet.status }}</span>
-            {% endif %}
-          </div>
-          <div class="card-body">
-            <div class="card-title-row">
-              <h3>{{ pet.name }}</h3>
-              <span class="meta-text">{{ pet.species }} · {{ pet.age }}</span>
+    <div class="carousel-wrapper">
+      <button type="button" class="carousel-chevron carousel-chevron-prev" data-carousel="pets-carousel" data-dir="-1" aria-label="Назад">&#8249;</button>
+      <div class="carousel-viewport" id="pets-carousel">
+        <div class="carousel-track">
+          {% for pet in pets %}
+          <article class="card pet-card">
+            <div class="card-img-wrap">
+              <img src="{{ pet.photo }}" alt="{{ pet.name }}" />
+              {% if pet.status == "Шукає дім" %}
+              <span class="status-badge status-searching">{{ pet.status }}</span>
+              {% elif pet.status == "Знайшов дім" %}
+              <span class="status-badge status-adopted">{{ pet.status }}</span>
+              {% else %}
+              <span class="status-badge status-pending">{{ pet.status }}</span>
+              {% endif %}
             </div>
-            <p class="card-desc">{{ pet.short_description }}</p>
-            <button
-              type="button"
-              class="btn-outline full-width open-pet-detail"
-              data-name="{{ pet.name }}"
-              data-species="{{ pet.species }}"
-              data-breed="{{ pet.breed or 'Метис' }}"
-              data-age="{{ pet.age }}"
-              data-gender="{{ pet.gender }}"
-              data-status="{{ pet.status }}"
-              data-photo="{{ pet.photo }}"
-              data-desc="{{ pet.detailed_description }}"
-              data-tags="{{ pet.tags or '' }}"
-            >
-              Детальніше
-            </button>
-          </div>
-        </article>
-        {% endfor %}
+            <div class="card-body">
+              <div class="card-title-row">
+                <h3>{{ pet.name }}</h3>
+                <span class="meta-text">{{ pet.species }} · {{ pet.age }}</span>
+              </div>
+              <p class="card-desc">{{ pet.short_description }}</p>
+              <button
+                type="button"
+                class="btn-outline full-width open-pet-detail"
+                data-name="{{ pet.name }}"
+                data-species="{{ pet.species }}"
+                data-breed="{{ pet.breed or 'Метис' }}"
+                data-age="{{ pet.age }}"
+                data-gender="{{ pet.gender }}"
+                data-status="{{ pet.status }}"
+                data-photo="{{ pet.photo }}"
+                data-desc="{{ pet.detailed_description }}"
+                data-tags="{{ pet.tags or '' }}"
+              >
+                Детальніше
+              </button>
+            </div>
+          </article>
+          {% endfor %}
+        </div>
       </div>
+      <button type="button" class="carousel-chevron carousel-chevron-next" data-carousel="pets-carousel" data-dir="1" aria-label="Вперед">&#8250;</button>
     </div>
   </section>
 
@@ -126,44 +126,92 @@
         <h2>Корм та товари для тварин</h2>
         <p class="section-sub">Потрібне для вашого улюбленця або допомога притулку</p>
       </div>
-      <div class="slider-arrows">
-        <button type="button" class="arrow-btn" data-carousel="products-carousel" data-dir="-1" aria-label="Назад">‹</button>
-        <button type="button" class="arrow-btn" data-carousel="products-carousel" data-dir="1" aria-label="Вперед">›</button>
-      </div>
     </div>
 
-    <div class="carousel-viewport" id="products-carousel">
-      <div class="carousel-track">
-        {% for product in products %}
-        <article class="card product-card">
-          <div class="card-img-wrap">
-            <img src="{{ product.photo }}" alt="{{ product.title }}" />
-            <span class="category-badge">{{ product.category }}</span>
-          </div>
-          <div class="card-body">
-            <h3>{{ product.title }}</h3>
-            <p class="card-desc">{{ product.description }}</p>
-            <div class="product-footer">
-              <span class="price">{{ "%.0f"|format(product.price) }} грн</span>
-              {% if product.in_stock %}
-              <button
-                type="button"
-                class="btn-primary btn-sm add-to-cart"
-                data-id="{{ product.id }}"
-                data-title="{{ product.title }}"
-                data-price="{{ product.price }}"
-              >
-                У кошик
-              </button>
-              {% else %}
-              <span class="out-of-stock">Немає в наявності</span>
-              {% endif %}
+    <div class="carousel-wrapper">
+      <button type="button" class="carousel-chevron carousel-chevron-prev" data-carousel="products-carousel" data-dir="-1" aria-label="Назад">&#8249;</button>
+      <div class="carousel-viewport" id="products-carousel">
+        <div class="carousel-track">
+          {% for product in products %}
+          <article class="card product-card">
+            <div class="card-img-wrap">
+              <img src="{{ product.photo }}" alt="{{ product.title }}" />
+              <span class="category-badge">{{ product.category }}</span>
             </div>
+            <div class="card-body">
+              <h3>{{ product.title }}</h3>
+              <p class="card-desc">{{ product.description }}</p>
+              <div class="product-footer">
+                <span class="price">{{ "%.0f"|format(product.price) }} грн</span>
+                {% if product.in_stock %}
+                <button
+                  type="button"
+                  class="btn-primary btn-sm add-to-cart"
+                  data-id="{{ product.id }}"
+                  data-title="{{ product.title }}"
+                  data-price="{{ product.price }}"
+                >
+                  У кошик
+                </button>
+                {% else %}
+                <span class="out-of-stock">Немає в наявності</span>
+                {% endif %}
+              </div>
+            </div>
+          </article>
+          {% endfor %}
+        </div>
+      </div>
+      <button type="button" class="carousel-chevron carousel-chevron-next" data-carousel="products-carousel" data-dir="1" aria-label="Вперед">&#8250;</button>
+    </div>
+  </section>
+
+  <section id="reviews" class="section reviews-section">
+    <div class="section-header-row">
+      <div>
+        <h2>Відгуки спільноти</h2>
+        <p class="section-sub">Досвід людей, які вже обрали товари для своїх улюбленців</p>
+      </div>
+      {% if current_user %}
+      <button type="button" class="btn-primary review-open-btn">Залишити відгук</button>
+      {% else %}
+      <button type="button" class="btn-primary review-auth-btn">Залишити відгук</button>
+      {% endif %}
+    </div>
+
+    {% if reviews %}
+    <div class="reviews-grid">
+      {% for review in reviews %}
+      <article class="review-card">
+        <div class="review-card-heading">
+          <div>
+            <strong>{{ review.user.name }}</strong>
+            <span>про {{ review.product.title }}</span>
           </div>
-        </article>
-        {% endfor %}
+          <div class="review-stars" role="img" aria-label="{{ review.rating }} з 5">
+            {% for star in range(1, 6) %}
+            <span class="{% if star <= review.rating %}is-filled{% endif %}" aria-hidden="true">★</span>
+            {% endfor %}
+          </div>
+        </div>
+        {% if review.text %}
+        <p>{{ review.text }}</p>
+        {% else %}
+        <p class="review-rating-only">Користувач залишив лише оцінку.</p>
+        {% endif %}
+        <time datetime="{{ review.created_at.isoformat() }}">{{ review.created_at.strftime("%d.%m.%Y") }}</time>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="reviews-empty">
+      <span aria-hidden="true">✦</span>
+      <div>
+        <strong>Тут з'являться ваші враження</strong>
+        <p>Поділіться досвідом після покупки — ваш відгук допоможе іншим обрати потрібне.</p>
       </div>
     </div>
+    {% endif %}
   </section>
 
   <!-- Інформаційний блок -->
@@ -187,4 +235,64 @@
     </div>
   </section>
 </main>
+
+  <section class="assistant-cta">
+    <div class="assistant-cta-mark" aria-hidden="true">🐾</div>
+    <div>
+      <span class="eyebrow">Потрібна порада?</span>
+      <h2>Не знаєте, хто підійде саме вам?</h2>
+      <p>AI-асистент допоможе розібратися в умовах, відповість на запитання та підкаже, з ким познайомитися.</p>
+    </div>
+    {% if current_user %}
+    <button type="button" class="btn-primary assistant-open-btn">Поговорити з асистентом</button>
+    {% else %}
+    <button type="button" class="btn-primary chat-auth-btn">Увійти та відкрити AI-чат</button>
+    {% endif %}
+  </section>
+
+  {% if current_user %}
+<div id="review-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="review-title">
+  <div class="modal-card review-modal-card">
+    <button type="button" class="modal-close" id="close-review" aria-label="Закрити">×</button>
+    <p class="eyebrow">Досвід важливий</p>
+    <h2 id="review-title">Ваш відгук про товар</h2>
+    <p class="review-modal-copy">Можна залишити лише оцінку або додати короткий коментар.</p>
+    <form action="/reviews" method="post" class="auth-form review-form" data-idempotent-form>
+      <input type="hidden" name="idempotency_key" value="{{ review_idempotency_key }}" />
+      <label>
+        <span>Оберіть товар</span>
+        <select name="product_id" required>
+          {% for product in products %}
+          <option value="{{ product.id }}">{{ product.title }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>
+        <span>Оцінка</span>
+        <select name="rating" required>
+          <option value="5">5 — чудово</option>
+          <option value="4">4 — добре</option>
+          <option value="3">3 — нормально</option>
+          <option value="2">2 — не сподобалось</option>
+          <option value="1">1 — погано</option>
+        </select>
+      </label>
+      <label>
+        <span>Коментар <small>необов'язково</small></span>
+        <textarea name="text" maxlength="{{ ui_limits.review_text_max_length }}" placeholder="Що було для вас корисним?"></textarea>
+      </label>
+      <p class="auth-hint">Відгук пройде AI-перевірку перед публікацією. Якщо виникнуть уточнення або зауваження, AI напише вам у чат. Не додавайте особисті дані.
+        {% if request.app.state.settings.llm_provider == "openai_compat" and request.app.state.settings.gemini_free_tier_only %}
+        Текст передається Gemini Free; Google може використовувати його для покращення сервісів.
+        {% elif request.app.state.settings.llm_provider == "mock" or (request.app.state.settings.llm_provider == "recorded" and request.app.state.settings.record_mode == "replay") %}
+        Зараз увімкнено локальний демонстраційний/replay режим; у режимі Gemini текст передаватиметься Google.
+        {% else %}
+        Текст може передаватися зовнішньому AI-провайдеру.
+        {% endif %}
+      </p>
+      <button type="submit" class="btn-primary">Опублікувати відгук</button>
+    </form>
+  </div>
+</div>
+{% endif %}
 {% endblock %}

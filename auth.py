@@ -1,5 +1,6 @@
 import hashlib
 import hmac
+import os
 import secrets
 from itsdangerous import URLSafeSerializer, BadSignature
 from fastapi import Request, Depends
@@ -7,8 +8,12 @@ from sqlalchemy.orm import Session
 from database import get_db
 from models import User
 
-SECRET_KEY = "warm-trail-shelter-session-secret-key"
-serializer = URLSafeSerializer(SECRET_KEY, salt="session-cookie")
+_EPHEMERAL_SESSION_SECRET = secrets.token_urlsafe(32)
+
+
+def _session_serializer() -> URLSafeSerializer:
+    secret = os.getenv("SESSION_SECRET") or _EPHEMERAL_SESSION_SECRET
+    return URLSafeSerializer(secret, salt="session-cookie")
 
 
 def hash_password(password: str) -> str:
@@ -27,12 +32,12 @@ def verify_password(password: str, stored_hash: str) -> bool:
 
 
 def create_session_token(user_id: int) -> str:
-    return serializer.dumps({"user_id": user_id})
+    return _session_serializer().dumps({"user_id": user_id})
 
 
 def decode_session_token(token: str) -> int | None:
     try:
-        data = serializer.loads(token)
+        data = _session_serializer().loads(token)
         return data.get("user_id")
     except BadSignature:
         return None

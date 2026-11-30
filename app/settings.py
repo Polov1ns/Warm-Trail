@@ -17,6 +17,7 @@ class Settings:
     llm_base_url: str
     llm_model: str
     llm_api_key: str
+    gemini_free_tier_only: bool
     llm_timeout_s: float
     budget_daily_usd: float
     llm_input_usd_per_1m_tokens: float
@@ -67,6 +68,10 @@ def load_settings() -> Settings:
     provider = os.getenv("LLM_PROVIDER", "mock").strip()
     model = os.getenv("LLM_MODEL", "mock-shelter-v1").strip()
     api_key = os.getenv("LLM_API_KEY", "").strip()
+    free_tier_value = os.getenv("LLM_FREE_TIER_ONLY", "false").strip().lower()
+    if free_tier_value not in {"0", "1", "false", "true", "no", "yes", "off", "on"}:
+        raise ValueError("LLM_FREE_TIER_ONLY має бути true або false.")
+    free_tier_only = free_tier_value in {"1", "true", "yes", "on"}
     try:
         timeout_s = float(os.getenv("LLM_TIMEOUT_S", "15.0"))
         mock_delay_ms = int(os.getenv("MOCK_DELAY_MS", "0"))
@@ -89,6 +94,17 @@ def load_settings() -> Settings:
         raise ValueError("LLM_API_KEY обов'язковий для провайдера, відмінного від mock.")
     if provider == "openai_compat" and not base_url:
         raise ValueError("LLM_BASE_URL обов'язковий для OpenAI-сумісного провайдера.")
+    makes_external_calls = provider == "openai_compat" or (
+        provider == "recorded" and record_mode != "replay"
+    )
+    if makes_external_calls and free_tier_only:
+        expected_base_url = "https://generativelanguage.googleapis.com/v1beta/openai/"
+        if base_url.rstrip("/") != expected_base_url.rstrip("/"):
+            raise ValueError("Безкоштовний режим дозволяє лише Gemini OpenAI-сумісний API.")
+        if model != "gemini-3.1-flash-lite":
+            raise ValueError("Безкоштовний режим дозволяє лише модель gemini-3.1-flash-lite.")
+        if budget_daily_usd != 0 or input_price != 0 or output_price != 0:
+            raise ValueError("У безкоштовному режимі BUDGET_DAILY_USD і ціни токенів мають дорівнювати нулю.")
     if record_mode not in ALLOWED_RECORD_MODES:
         raise ValueError(f"RECORD_MODE має бути одним із: {', '.join(sorted(ALLOWED_RECORD_MODES))}.")
     if provider == "recorded" and record_mode != "replay" and not api_key:
@@ -122,6 +138,7 @@ def load_settings() -> Settings:
         llm_base_url=base_url,
         llm_model=model,
         llm_api_key=api_key,
+        gemini_free_tier_only=free_tier_only,
         llm_timeout_s=timeout_s,
         budget_daily_usd=budget_daily_usd,
         llm_input_usd_per_1m_tokens=input_price,

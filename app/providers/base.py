@@ -10,12 +10,14 @@ class ProviderError(Exception):
         message: str,
         retryable: bool = False,
         status_code: int = 502,
+        retry_after_s: int | None = None,
     ):
         super().__init__(message)
         self.kind = kind
         self.message = message
         self.retryable = retryable
         self.status_code = status_code
+        self.retry_after_s = retry_after_s
 
 
 class BaseProvider(ABC):

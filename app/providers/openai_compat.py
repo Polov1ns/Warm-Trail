@@ -37,8 +37,8 @@ class OpenAICompatProvider(BaseProvider):
                 response_format={
                     "type": "json_schema",
                     "json_schema": {
-                        "name": "compatibility_evaluation",
-                        "schema": CompatibilityEvaluation.model_json_schema(),
+                        "name": request.output_schema_name or request.task,
+                        "schema": request.output_schema or CompatibilityEvaluation.model_json_schema(),
                         "strict": True,
                     },
                 },
@@ -46,7 +46,14 @@ class OpenAICompatProvider(BaseProvider):
         except APITimeoutError as exc:
             raise ProviderError("timeout", "Час очікування відповіді AI-провайдера вичерпано.", True, 504) from exc
         except RateLimitError as exc:
-            raise ProviderError("rate_limit", "AI-провайдер тимчасово обмежив кількість запитів.", True, 429) from exc
+            retry_after = self._retry_after(exc)
+            raise ProviderError(
+                "rate_limit",
+                "Ліміт запитів Gemini Free tier тимчасово вичерпано. Спробуйте пізніше.",
+                True,
+                429,
+                retry_after,
+            ) from exc
         except (APIConnectionError, InternalServerError) as exc:
             raise ProviderError("unavailable", "AI-провайдер тимчасово недоступний.", True, 503) from exc
         except AuthenticationError as exc:
@@ -79,3 +86,14 @@ class OpenAICompatProvider(BaseProvider):
             cost_usd=cost_usd,
             elapsed_ms=round((time.monotonic() - started) * 1000),
         )
+
+    @staticmethod
+    def _retry_after(error: RateLimitError) -> int | None:
+        raw_value = error.response.headers.get("retry-after")
+        if raw_value is None:
+            return None
+        try:
+            retry_after = int(raw_value)
+        except ValueError:
+            return None
+        return min(max(retry_after, 1), 3600)

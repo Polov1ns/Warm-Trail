@@ -42,6 +42,42 @@
   {% if current_user.role == "admin" %}
   <!-- Панель адміністратора -->
   <section class="panel">
+    <h2>AI-перевірка відгуків ({{ flagged_reviews|length }})</h2>
+    {% if flagged_reviews %}
+    <div class="admin-list">
+      {% for review in flagged_reviews %}
+      <article class="request-item review-moderation-item">
+        <div class="request-body">
+          <div class="request-head">
+            <strong>{{ review.product.title }} · {{ review.rating }} з 5</strong>
+            <span class="req-status req-{{ 'rejected' if review.moderation_status == 'removed' else 'pending' }}">
+              {{ "Видалено AI" if review.moderation_status == "removed" else "Потрібен ручний перегляд" }}
+            </span>
+          </div>
+          <p class="meta-text">Автор: {{ review.user.name }} · {{ review.created_at.strftime('%d.%m.%Y %H:%M') }}</p>
+          <p><strong>Текст відгуку:</strong> {{ review.text or "Лише оцінка без коментаря" }}</p>
+          <p><strong>Причина AI-перевірки:</strong> {{ review.moderation_reason or "Не вказана" }}</p>
+          {% if review.sentiment %}
+          <p class="meta-text"><strong>Тональність:</strong> {{ "Позитивний" if review.sentiment == "positive" else ("Негативний" if review.sentiment == "negative" else "Нейтральний") }}{% if review.moderation_flags %} · <strong>Сигнали:</strong> {{ review.moderation_flags }}{% endif %}</p>
+          {% endif %}
+          <div class="action-row">
+            <form action="/admin/reviews/{{ review.id }}/approve" method="post">
+              <button type="submit" class="btn-primary btn-sm">Підтвердити публікацію</button>
+            </form>
+            <form action="/admin/reviews/{{ review.id }}/remove" method="post">
+              <button type="submit" class="btn-danger btn-sm">Залишити прихованим</button>
+            </form>
+          </div>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="meta-text">Немає відгуків, що очікують контролю.</p>
+    {% endif %}
+  </section>
+
+  <section class="panel">
     <h2>Модерація заявок на передачу тварин ({{ all_requests|length }})</h2>
     {% if all_requests %}
     <div class="admin-list">

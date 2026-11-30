@@ -4,12 +4,18 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
 from app.providers.base import ProviderError
-from app.schemas import ErrorResponse, PrototypeInput
+from app.schemas import ErrorResponse, PrototypeInput, UIContract
 from app.settings import Settings
 from app.telemetry import log_event, new_request_id
+from app.ui_contract import build_ui_contract
 
 
 router = APIRouter()
+
+
+@router.get("/api/ui-config", response_model=UIContract)
+def ui_config():
+    return build_ui_contract()
 
 
 @router.get("/api/health")
@@ -51,8 +57,12 @@ def evaluate(payload: PrototypeInput, request: Request):
                 "message": exc.message,
                 "retryable": exc.retryable,
                 "request_id": request_id,
+                "retry_after_s": exc.retry_after_s,
             }
         )
-        return JSONResponse(status_code=exc.status_code, content=body.model_dump())
+        response = JSONResponse(status_code=exc.status_code, content=body.model_dump(exclude_none=True))
+        if exc.retry_after_s is not None:
+            response.headers["Retry-After"] = str(exc.retry_after_s)
+        return response
     log_event(settings, request_id, "controller", "evaluation_completed")
     return record.result

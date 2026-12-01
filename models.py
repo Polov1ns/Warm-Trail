@@ -55,7 +55,7 @@ class ProductReview(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
-    product_id = Column(Integer, ForeignKey("products.id"), nullable=False)
+    product_id = Column(Integer, ForeignKey("products.id"), nullable=True)
     idempotency_key = Column(String(36), nullable=True)
     rating = Column(Integer, nullable=False)
     text = Column(Text, nullable=True)
@@ -102,6 +102,7 @@ class ShelterRequest(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    pet_id = Column(Integer, ForeignKey("pets.id"), nullable=True)
     pet_name = Column(String(100), nullable=True)
     species = Column(String(50), nullable=False)
     breed = Column(String(100), nullable=True)
@@ -114,3 +115,4 @@ class ShelterRequest(Base):
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
 
     user = relationship("User", back_populates="requests")
+    pet = relationship("Pet")

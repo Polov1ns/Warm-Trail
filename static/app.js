@@ -164,6 +164,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const assistantSubmit = document.getElementById("assistant-submit");
   let lastModalTrigger = null;
   let pendingChatRequest = null;
+  let chatMode = "shelter";
+  let selectedPetId = null;
 
   function createIdempotencyKey() {
     if (window.crypto && typeof window.crypto.randomUUID === "function") {
@@ -244,6 +246,16 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   const openChatBtn = document.getElementById("open-chat-btn");
+  document.querySelectorAll(".chat-mode-btn").forEach((button) => {
+    button.addEventListener("click", () => {
+      chatMode = button.dataset.chatMode;
+      document.querySelectorAll(".chat-mode-btn").forEach((item) => item.classList.toggle("active", item === button));
+      assistantInput.placeholder = chatMode === "matching"
+        ? "Опишіть дім, графік, досвід і побажання щодо тварини…"
+        : "Запитайте про притулок, процедури, заявки або товари…";
+    });
+  });
+
   if (openChatBtn) {
     openChatBtn.addEventListener("click", async (event) => {
       showModal(assistantModal, event.currentTarget);
@@ -281,6 +293,8 @@ document.addEventListener("DOMContentLoaded", () => {
       if (!message || assistantSubmit.disabled) return;
       pendingChatRequest = {
         message,
+        mode: chatMode,
+        selectedPetId,
         idempotencyKey: createIdempotencyKey(),
       };
       await sendChatMessage();
@@ -364,6 +378,8 @@ document.addEventListener("DOMContentLoaded", () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           message: pendingChatRequest.message,
+          mode: pendingChatRequest.mode,
+          selected_pet_id: pendingChatRequest.selectedPetId,
           idempotency_key: pendingChatRequest.idempotencyKey,
         }),
       });
@@ -438,6 +454,9 @@ document.addEventListener("DOMContentLoaded", () => {
       description.textContent = pet.short_description;
       card.append(name, description);
       card.addEventListener("click", () => {
+        selectedPetId = pet.id;
+        const petChooseBtn = document.getElementById("choose-pet-for-chat");
+        if (petChooseBtn) petChooseBtn.disabled = false;
         const petImage = document.getElementById("modal-pet-img");
         setImageSource(petImage, pet.photo);
         petImage.alt = pet.name;
@@ -538,14 +557,60 @@ document.addEventListener("DOMContentLoaded", () => {
   const petModal = document.getElementById("pet-detail-modal");
   const closePetModal = document.getElementById("close-pet-modal");
   if (closePetModal) closePetModal.addEventListener("click", () => hideModal(petModal));
+  const choosePetBtn = document.getElementById("choose-pet-for-chat");
+  if (choosePetBtn) {
+    choosePetBtn.addEventListener("click", async () => {
+      if (!selectedPetId) return;
+      chatMode = "matching";
+      document.querySelectorAll(".chat-mode-btn").forEach((item) => item.classList.toggle("active", item.dataset.chatMode === "matching"));
+      pendingChatRequest = {
+        message: `Обираю тваринку з ID ${selectedPetId}. Почніть опитування щодо умов утримання саме її.`,
+        mode: "matching",
+        selectedPetId,
+        idempotencyKey: createIdempotencyKey(),
+      };
+      hideModal(petModal);
+      showModal(assistantModal, choosePetBtn);
+      await sendChatMessage();
+    });
+  }
   if (petModal) {
     petModal.addEventListener("click", (event) => {
       if (event.target === petModal) hideModal(petModal);
     });
   }
 
+  const adoptionModal = document.getElementById("adoption-modal");
+  const adoptionBtn = document.getElementById("adoption-request-btn");
+  const closeAdoptionBtn = document.getElementById("close-adoption-modal");
+  if (closeAdoptionBtn) closeAdoptionBtn.addEventListener("click", () => hideModal(adoptionModal));
+  if (adoptionModal) {
+    adoptionModal.addEventListener("click", (event) => {
+      if (event.target === adoptionModal) hideModal(adoptionModal);
+    });
+  }
+  if (adoptionBtn) {
+    adoptionBtn.addEventListener("click", () => {
+      if (!selectedPetId) return;
+      document.getElementById("adoption-pet-id").value = String(selectedPetId);
+      document.getElementById("adoption-pet-name").value = document.getElementById("modal-pet-name").textContent;
+      document.getElementById("adoption-pet-species").value = document.getElementById("modal-pet-meta").textContent.split(" · ")[0] || "";
+      document.getElementById("adoption-health").value = document.getElementById("modal-pet-desc").textContent;
+      document.getElementById("adoption-pet-photo").value = document.getElementById("modal-pet-img").src;
+      const metaParts = document.getElementById("modal-pet-meta").textContent.split(" · ");
+      document.getElementById("adoption-pet-breed").value = metaParts[1] || "";
+      document.getElementById("adoption-pet-age").value = metaParts[2] || "";
+      document.getElementById("adoption-pet-gender").value = metaParts[3] || "Не вказано";
+      hideModal(petModal);
+      showModal(adoptionModal, adoptionBtn);
+    });
+  }
+
   document.querySelectorAll(".open-pet-detail").forEach((btn) => {
     btn.addEventListener("click", () => {
+      selectedPetId = btn.dataset.status === "Шукає дім" ? Number(btn.dataset.id) : null;
+      const petChooseBtn = document.getElementById("choose-pet-for-chat");
+      if (petChooseBtn) petChooseBtn.disabled = !selectedPetId;
       const petImage = document.getElementById("modal-pet-img");
       setImageSource(petImage, btn.dataset.photo);
       petImage.alt = btn.dataset.name;

@@ -49,6 +49,8 @@ def _moderate_mock_review(review: dict) -> dict:
     rating = review["rating"]
 
     flags: list[str] = []
+    if "<script" in normalized or "javascript:" in normalized:
+        flags.append("підозрілий/фішинговий текст")
     if "[link redacted]" in normalized or "http" in normalized:
         flags.append("посилання або прихована реклама")
     if any(term in normalized for term in _SPAM_TERMS):
@@ -64,6 +66,10 @@ def _moderate_mock_review(review: dict) -> dict:
     )
     if is_gibberish:
         flags.append("беззмістовний текст")
+
+    topic_terms = ("притул", "тварин", "собак", "кіт", "кіш", "кот", "догляд", "ветерин", "координатор", "сервіс", "персонал", "допомог", "адопц", "ухаж", "їжа", "корм", "товар", "поган", "чудов", "гарн", "відгук")
+    if review_text and len(normalized) >= 12 and not any(term in normalized for term in topic_terms):
+        flags.append("відгук не стосується притулку, тварин або сервісу")
 
     suspicious = (
         signals.get("exact_duplicate_count", 0) > 0
@@ -97,6 +103,8 @@ def _moderate_mock_review(review: dict) -> dict:
             "рекламний спам",
             "токсичність, образи або погрози",
             "беззмістовний текст",
+            "відгук не стосується притулку, тварин або сервісу",
+            "підозрілий/фішинговий текст",
         )
     ):
         action = "reject"
@@ -106,11 +114,11 @@ def _moderate_mock_review(review: dict) -> dict:
             "Якщо вважаєте це помилкою, зверніться до координатора."
         )
     elif suspicious:
-        action = "manual_review"
-        reason = "Виявлено підозрілу частоту або повторення відгуків; потрібен перегляд адміністратора."
+        action = "reject"
+        reason = "Відгук відхилено через підозрілий дублікат або надмірну частоту публікацій."
         notice = (
-            "Ваш відгук передано на перевірку адміністратору через підозру на дублювання. "
-            "Уточніть, будь ласка, чи це ваш реальний досвід використання товару?"
+            "Ваш відгук не опубліковано через підозрілий дублікат або надмірну частоту публікацій. "
+            "Якщо це ваша реальна думка, напишіть відгук іншими словами."
         )
     elif mismatch:
         action = "approve"
@@ -142,6 +150,7 @@ def _moderate_mock_review(review: dict) -> dict:
 def _mock_chat_reply(request: ProviderRequest) -> dict:
     user_text = ""
     context_data: dict = {}
+    conversation_messages: list[str] = []
     for msg in request.messages:
         if msg.role == "system" and "ПЕРЕВІРЕНИЙ КОНТЕКСТ:" in msg.content:
             raw_json = msg.content.split("ПЕРЕВІРЕНИЙ КОНТЕКСТ:", 1)[1].strip()
@@ -151,11 +160,48 @@ def _mock_chat_reply(request: ProviderRequest) -> dict:
                 context_data = {}
         elif msg.role == "user":
             user_text = msg.content
+            conversation_messages.append(msg.content)
 
+    conversation_text = " ".join(conversation_messages).casefold()
     normalized = user_text.casefold()
     animals = context_data.get("available_animals") or []
     products = context_data.get("products") or []
     sections = context_data.get("site_sections") or []
+    chat_mode = context_data.get("chat_mode", "shelter")
+    selected_pet = context_data.get("selected_pet")
+
+    if chat_mode == "matching" and selected_pet:
+        user_answers = [msg.content for msg in request.messages if msg.role == "user"]
+        step = len(user_answers)
+        pet_name = selected_pet.get("name", "обрану тварину")
+        questions = [
+            f"У яких умовах плануєте утримувати {pet_name}: квартира чи приватний будинок?",
+            "Чи є досвід догляду за тваринами та скільки часу щодня можете приділяти їм?",
+            "Кого ще проживає у вашому домі, чи є діти чи інші тварини?",
+            "Як виглядає ваш щоденний графік, чи готові ви до регулярних ветеринарних витрат?",
+        ]
+        if step <= len(questions):
+            return {
+                "reply": questions[step - 1],
+                "recommended_pet_ids": [selected_pet["id"]],
+                "recommended_product_ids": [],
+                "missing_information": ["відповідь на поточне питання"],
+                "confidence": "medium",
+                "selected_pet_id": selected_pet["id"],
+            }
+        answers_text = " ".join(user_answers)
+        verdict = "так" if any(word in answers_text.casefold() for word in ("є досвід", "можу", "готов", "квартира", "будинок")) else "з умовами"
+        summary = f"Користувач обрав {pet_name}. Відповіді: обговорені умови проживання, досвід, час догляду, домогосподарство й графік. Адміністратор має перевірити фінансову готовність і можливість ветеринарного догляду."
+        return {
+            "reply": f"Підсумок для адміна: {verdict}. {summary}",
+            "recommended_pet_ids": [selected_pet["id"]],
+            "recommended_product_ids": [],
+            "missing_information": [],
+            "confidence": "high",
+            "selected_pet_id": selected_pet["id"],
+            "adoption_verdict": verdict,
+            "adoption_summary": summary,
+        }
 
     if any(word in normalized for word in ("товар", "корм", "іграш", "лежак", "ціна", "купити", "магазин", "повідець", "ласощ", "кігтеточ")):
         matched_products = [
@@ -185,6 +231,55 @@ def _mock_chat_reply(request: ProviderRequest) -> dict:
             "recommended_product_ids": [],
             "missing_information": [],
             "confidence": "medium",
+        }
+
+    if chat_mode == "matching" and not selected_pet:
+        has_housing = any(word in conversation_text for word in ("квартир", "будин", "дім"))
+        has_care = any(word in conversation_text for word in ("годин", "час", "догляд", "активн", "спокій"))
+        has_experience = any(word in conversation_text for word in ("досвід", "утрим", "раніше", "перша тварина", "жив"))
+        if has_housing and has_care and has_experience:
+            want_cat = any(word in conversation_text for word in ("кіт", "кішк", "котик", "котів"))
+            want_dog = any(word in conversation_text for word in ("собак", "пес", "пса"))
+            wants_quiet = any(word in conversation_text for word in ("спокійн", "тих", "невибаглив"))
+            matched_pets = []
+            for pet in animals:
+                species = pet.get("species", "").casefold()
+                description = f"{pet.get('short_description', '')} {pet.get('detailed_description', '')}".casefold()
+                if want_cat and "кі" not in species:
+                    continue
+                if want_dog and "собак" not in species:
+                    continue
+                if wants_quiet and "актив" in description and "спокій" not in description:
+                    continue
+                matched_pets.append(pet)
+            chosen = (matched_pets or animals)[:3]
+            if chosen:
+                names = ", ".join(f"{pet['name']} ({pet['species']}, {pet['age']})" for pet in chosen)
+                return {
+                    "reply": f"За вже наданими даними сумісність оцінюю як високий потенціал. З актуального каталогу рекомендую: {names}. Причина: обрані тварини відповідають наявним умови проживання та рівню часу на догляд. Якщо назвати головний недолік у графіку або наявність інших тварин, можу звузити вибір точніше.",
+                    "recommended_pet_ids": [pet["id"] for pet in chosen],
+                    "recommended_product_ids": [],
+                    "missing_information": [],
+                    "confidence": "high",
+                }
+        missing = []
+        if not has_housing:
+            missing.append("умови проживання")
+        if not has_care:
+            missing.append("час і рівень активності для догляду")
+        if not has_experience:
+            missing.append("досвід утримання тварин")
+        question = {
+            "умови проживання": "У яких саме умовах мешкаєте: квартира чи будинок, є чи ні доступ до двору?",
+            "час і рівень активності для догляду": "Скільки часу щодня можете приділяти догляду й наскільки активний ваш ритм життя?",
+            "досвід утримання тварин": "Який досвід утримання тварин у вас є, або це ваша перша тварина?",
+        }[missing[0]]
+        return {
+            "reply": question,
+            "recommended_pet_ids": [],
+            "recommended_product_ids": [],
+            "missing_information": missing,
+            "confidence": "low",
         }
 
     if any(word in normalized for word in ("собак", "пес", "кіт", "кішк", "котик", "тварин", "квартир", "будин", "дім", "діт", "підібра")):

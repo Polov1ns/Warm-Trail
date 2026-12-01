@@ -3,8 +3,9 @@ from datetime import datetime, timezone
 import re
 import time
 import uuid
+import json
 
-from fastapi import BackgroundTasks, FastAPI, Request, Depends, Form, HTTPException
+from fastapi import FastAPI, Request, Depends, Form, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
@@ -18,8 +19,8 @@ from models import AIChatMessage, User, Pet, Product, ProductReview, ShelterRequ
 from auth import hash_password, verify_password, create_session_token, get_current_user
 from seed import seed_database
 from app.chat_routes import router as chat_router
-from app.migrations import migrate_review_table
-from app.review_moderation import moderate_review_background, moderate_review_sync
+from app.migrations import migrate_review_table, migrate_shelter_request_table
+from app.review_moderation import moderate_review_sync
 from app.routes import router as prototype_router
 from app.schemas import ErrorResponse
 from app.service import PrototypeService
@@ -41,6 +42,7 @@ async def lifespan(app: FastAPI):
     app.state.prototype_service = PrototypeService(settings, prototype_storage)
     Base.metadata.create_all(bind=database.engine)
     migrate_review_table(database.engine)
+    migrate_shelter_request_table(database.engine)
     db = database.SessionLocal()
     try:
         seed_database(db)
@@ -99,13 +101,14 @@ def home(
 ):
     pets = db.query(Pet).order_by(Pet.id.desc()).all()
     products = db.query(Product).order_by(Product.id.desc()).all()
-    reviews = (
-        db.query(ProductReview)
-        .filter(ProductReview.moderation_status == "published")
-        .order_by(ProductReview.created_at.desc(), ProductReview.id.desc())
-        .limit(9)
-        .all()
-    )
+    published_reviews = db.query(ProductReview).filter(ProductReview.moderation_status == "published").all()
+    reviews = sorted(published_reviews, key=lambda item: (item.created_at, item.id), reverse=True)[:9]
+    review_count = len(published_reviews)
+    review_average = round(sum(item.rating for item in published_reviews) / review_count, 1) if review_count else 0
+    review_distribution = {
+        rating: sum(1 for item in published_reviews if item.rating == rating)
+        for rating in range(5, 0, -1)
+    }
     return templates.TemplateResponse(
         request=request,
         name="index.html",
@@ -114,6 +117,9 @@ def home(
             "pets": pets,
             "products": products,
             "reviews": reviews,
+            "review_count": review_count,
+            "review_average": review_average,
+            "review_distribution": review_distribution,
             "current_user": current_user,
             "ui_limits": build_ui_contract(),
             "review_idempotency_key": str(uuid.uuid4()),
@@ -224,7 +230,7 @@ def login(
 def _review_redirect_msg(moderation_status: str) -> str:
     if moderation_status == "removed":
         return "review_rejected"
-    if moderation_status == "manual_review":
+    if moderation_status in {"manual_review", "pending"}:
         return "review_pending_manual"
     return "review_added"
 
@@ -232,8 +238,6 @@ def _review_redirect_msg(moderation_status: str) -> str:
 @app.post("/reviews")
 def create_product_review(
     request: Request,
-    background_tasks: BackgroundTasks,
-    product_id: int = Form(...),
     rating: int = Form(...),
     text: str = Form(""),
     idempotency_key: str | None = Form(None),
@@ -259,12 +263,9 @@ def create_product_review(
     )
     if existing_review:
         return RedirectResponse(url=f"/?msg={_review_redirect_msg(existing_review.moderation_status)}#reviews", status_code=303)
-    product = db.query(Product).filter(Product.id == product_id).first()
-    if not product:
-        raise HTTPException(status_code=404, detail="Товар не знайдено")
     review = ProductReview(
         user_id=current_user.id,
-        product_id=product.id,
+        product_id=None,
         idempotency_key=normalized_key,
         rating=rating,
         text=review_text or None,
@@ -323,13 +324,19 @@ def dashboard(
     all_pets = []
     all_products = []
     flagged_reviews = []
+    removable_reviews = []
+    pending_reviews = []
+    adoption_assessments = []
     if current_user.role == "admin":
         all_requests = db.query(ShelterRequest).order_by(ShelterRequest.created_at.desc()).all()
         all_pets = db.query(Pet).order_by(Pet.id.desc()).all()
         all_products = db.query(Product).order_by(Product.id.desc()).all()
+        removable_reviews = db.query(ProductReview).filter(ProductReview.moderation_status == "published").order_by(ProductReview.created_at.desc()).limit(30).all()
+        pending_reviews = db.query(ProductReview).filter(ProductReview.moderation_status == "pending").order_by(ProductReview.created_at.desc()).limit(30).all()
+        adoption_assessments = db.query(AIChatMessage).filter(AIChatMessage.role == "notice", AIChatMessage.metadata_json.like('%adoption_assessment%')).order_by(AIChatMessage.created_at.desc()).limit(30).all()
         flagged_reviews = (
             db.query(ProductReview)
-            .filter(ProductReview.moderation_status.in_(("removed", "manual_review")))
+            .filter(ProductReview.moderation_status == "removed")
             .order_by(ProductReview.created_at.desc())
             .all()
         )
@@ -345,6 +352,9 @@ def dashboard(
             "all_pets": all_pets,
             "all_products": all_products,
             "flagged_reviews": flagged_reviews,
+            "removable_reviews": removable_reviews,
+            "pending_reviews": pending_reviews,
+            "adoption_assessments": adoption_assessments,
             "ui_limits": build_ui_contract(),
         },
     )
@@ -368,10 +378,11 @@ def update_profile(
 
 @app.post("/dashboard/requests")
 def create_shelter_request(
+    pet_id: int | None = Form(None),
     pet_name: str = Form(""),
-    species: str = Form(...),
+    species: str = Form(""),
     breed: str = Form(""),
-    age: str = Form(...),
+    age: str = Form(""),
     gender: str = Form("Не вказано"),
     health_status: str = Form(...),
     photo: str = Form(""),
@@ -383,8 +394,20 @@ def create_shelter_request(
     if not current_user:
         return RedirectResponse(url="/?auth_error=login_required", status_code=303)
 
+    if pet_id is not None:
+        selected_pet = db.query(Pet).filter(Pet.id == pet_id).first()
+        if selected_pet is None:
+            raise HTTPException(status_code=404, detail="Тварину не знайдено")
+        pet_name = selected_pet.name
+        species = selected_pet.species
+        breed = selected_pet.breed or "Метис"
+        age = selected_pet.age
+        gender = selected_pet.gender
+        photo = selected_pet.photo
+
     req = ShelterRequest(
         user_id=current_user.id,
+        pet_id=pet_id,
         pet_name=pet_name.strip() or "Без клички",
         species=species.strip(),
         breed=breed.strip() or "Метис / Не вказано",
@@ -404,6 +427,23 @@ def require_admin(current_user: User | None = Depends(get_current_user)) -> User
     if not current_user or current_user.role != "admin":
         raise HTTPException(status_code=403, detail="Доступ заборонено")
     return current_user
+
+
+@app.post("/admin/reviews/{review_id}/retry")
+def admin_retry_review_moderation(
+    review_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    review = db.query(ProductReview).filter(ProductReview.id == review_id).first()
+    if review is None:
+        raise HTTPException(status_code=404, detail="Відгук не знайдено")
+    review.moderation_status = "pending"
+    review.moderation_reason = "Очікує повторної AI-перевірки."
+    db.commit()
+    moderate_review_sync(review_id, request.app.state.settings, request.app.state.prototype_storage, db)
+    return RedirectResponse(url="/dashboard?msg=review_pending_manual", status_code=303)
 
 
 @app.post("/admin/reviews/{review_id}/approve")
@@ -430,6 +470,7 @@ def admin_approve_review(
 @app.post("/admin/reviews/{review_id}/remove")
 def admin_remove_review(
     review_id: int,
+    reason: str = Form("Видалено адміністратором після ручного перегляду."),
     db: Session = Depends(get_db),
     admin: User = Depends(require_admin),
 ):
@@ -438,7 +479,18 @@ def admin_remove_review(
         raise HTTPException(status_code=404, detail="Відгук не знайдено")
     review.moderation_status = "removed"
     review.moderated_at = datetime.now(timezone.utc)
-    review.moderation_reason = "Менеджер підтвердив приховування після ручного перегляду."
+    clean_reason = reason.strip() or "Видалено адміністратором після ручного перегляду."
+    review.moderation_reason = clean_reason
+    db.add(AIChatMessage(
+        user_id=review.user_id,
+        role="notice",
+        content=f"Адміністратор видалив ваш відгук. Причина: {clean_reason}",
+        metadata_json=json.dumps({
+            "kind": "review_removed_by_admin",
+            "review_id": review.id,
+            "reason": clean_reason,
+        }, ensure_ascii=False),
+    ))
     db.commit()
     return RedirectResponse(url="/dashboard?msg=review_removed", status_code=303)
 

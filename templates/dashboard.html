@@ -49,9 +49,9 @@
       <article class="request-item review-moderation-item">
         <div class="request-body">
           <div class="request-head">
-            <strong>{{ review.product.title }} · {{ review.rating }} з 5</strong>
-            <span class="req-status req-{{ 'rejected' if review.moderation_status == 'removed' else 'pending' }}">
-              {{ "Видалено AI" if review.moderation_status == "removed" else "Потрібен ручний перегляд" }}
+            <strong>Загальний відгук · {{ review.rating }} з 5</strong>
+            <span class="req-status req-rejected">
+              Видалено AI або адміністратором
             </span>
           </div>
           <p class="meta-text">Автор: {{ review.user.name }} · {{ review.created_at.strftime('%d.%m.%Y %H:%M') }}</p>
@@ -61,11 +61,9 @@
           <p class="meta-text"><strong>Тональність:</strong> {{ "Позитивний" if review.sentiment == "positive" else ("Негативний" if review.sentiment == "negative" else "Нейтральний") }}{% if review.moderation_flags %} · <strong>Сигнали:</strong> {{ review.moderation_flags }}{% endif %}</p>
           {% endif %}
           <div class="action-row">
-            <form action="/admin/reviews/{{ review.id }}/approve" method="post">
-              <button type="submit" class="btn-primary btn-sm">Підтвердити публікацію</button>
-            </form>
             <form action="/admin/reviews/{{ review.id }}/remove" method="post">
-              <button type="submit" class="btn-danger btn-sm">Залишити прихованим</button>
+              <input type="text" name="reason" value="Відгук видалено через порушення правил." required />
+              <button type="submit" class="btn-danger btn-sm">Видалити остаточно зі списку публікації</button>
             </form>
           </div>
         </div>
@@ -74,6 +72,68 @@
     </div>
     {% else %}
     <p class="meta-text">Немає відгуків, що очікують контролю.</p>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <h2>Відгуки, що очікують перевірки ({{ pending_reviews|length }})</h2>
+    {% if pending_reviews %}
+    <div class="admin-list">
+      {% for review in pending_reviews %}
+      <article class="request-item">
+        <div class="request-body">
+          <strong>Загальний відгук · {{ review.rating }} з 5</strong>
+          <p class="meta-text">Автор: {{ review.user.name }} · {{ review.created_at.strftime('%d.%m.%Y %H:%M') }}</p>
+          <p>{{ review.text or "Лише оцінка без коментаря" }}</p>
+          <p><strong>Статус:</strong> {{ review.moderation_reason or "Очікує перевірки" }}</p>
+          <form action="/admin/reviews/{{ review.id }}/retry" method="post">
+            <button type="submit" class="btn-primary btn-sm">Повторити AI-перевірку</button>
+          </form>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="meta-text">Відгуків, що очікують перевірки, немає.</p>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <h2>Опубліковані відгуки ({{ removable_reviews|length }})</h2>
+    {% if removable_reviews %}
+    <div class="admin-list">
+      {% for review in removable_reviews %}
+      <article class="request-item">
+        <div class="request-body">
+          <strong>{{ review.user.name }} · {{ review.rating }} з 5</strong>
+          <p>{{ review.text or "Лише оцінка без коментаря" }}</p>
+          <p class="meta-text">{{ review.created_at.strftime('%d.%m.%Y %H:%M') }}</p>
+          <form action="/admin/reviews/{{ review.id }}/remove" method="post">
+            <input type="text" name="reason" placeholder="Причина видалення для користувача" required />
+            <button type="submit" class="btn-danger btn-sm">Видалити відгук</button>
+          </form>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="meta-text">Опублікованих відгуків немає.</p>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <h2>Підсумки опитування про тваринок ({{ adoption_assessments|length }})</h2>
+    {% if adoption_assessments %}
+    <div class="admin-list">
+      {% for item in adoption_assessments %}
+      <article class="request-item"><div class="request-body">
+        <p class="meta-text">Користувач: {{ item.user_id }} · {{ item.created_at.strftime('%d.%m.%Y %H:%M') }}</p>
+        <p>{{ item.content }}</p>
+      </div></article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="meta-text">Підсумків опитування поки немає.</p>
     {% endif %}
   </section>
 

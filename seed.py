@@ -445,7 +445,7 @@ def seed_database(db: Session):
                 db.add(
                     ProductReview(
                         user_id=usr.id,
-                        product_id=prod.id,
+                        product_id=None,
                         rating=rating,
                         text=text,
                         moderation_status="published",
@@ -469,13 +469,13 @@ def seed_database(db: Session):
             continue
         exists = db.query(ProductReview).filter(
             ProductReview.user_id == user.id,
-            ProductReview.product_id == product.id,
+            ProductReview.product_id.is_(None),
             ProductReview.text == text,
         ).first()
         if not exists:
             db.add(ProductReview(
                 user_id=user.id,
-                product_id=product.id,
+                product_id=None,
                 rating=rating,
                 text=text,
                 moderation_status="published",

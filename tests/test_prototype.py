@@ -295,9 +295,9 @@ def test_reviews_are_saved_and_rendered_safely(configured_app):
         page = client.get("/")
 
     assert response.status_code == 303
-    assert response.headers["location"] == "/?msg=review_added#reviews"
+    assert "review_rejected" in response.headers["location"]
     assert "Відгуки спільноти" in page.text
-    assert "&lt;script&gt;alert(&#39;review&#39;)&lt;/script&gt;" in page.text
+    assert "&lt;script&gt;alert(&#39;review&#39;)&lt;/script&gt;" not in page.text
     assert "<script>alert('review')</script>" not in page.text
 
 
@@ -329,7 +329,7 @@ def test_homepage_seeds_additional_pets_into_existing_catalog(configured_app):
     assert "Лада" in page.text
 
 
-def test_deleting_product_removes_its_reviews(configured_app):
+def test_deleting_product_does_not_remove_general_reviews(configured_app):
     with TestClient(configured_app) as client:
         login = client.post(
             "/auth/login",
@@ -354,7 +354,7 @@ def test_deleting_product_removes_its_reviews(configured_app):
 
     assert delete_response.status_code == 303
     assert page.status_code == 200
-    assert "Тестовий відгук" not in page.text
+    assert "Тестовий відгук" in page.text
 
 
 def test_ai_chat_requires_login_persists_history_and_is_idempotent(configured_app, tmp_path):
@@ -389,6 +389,29 @@ def test_ai_chat_requires_login_persists_history_and_is_idempotent(configured_ap
     ]
     layers = {entry["layer"] for entry in entries if entry["request_id"] == request_id}
     assert layers == {"controller", "service", "orchestration", "gateway", "storage"}
+
+
+def test_matching_chat_uses_all_user_parameters_without_repeating_questions(configured_app):
+    with TestClient(configured_app) as client:
+        client.post(
+            "/auth/login",
+            data={"email": "user@warmtrail.ua", "password": "User123!"},
+            follow_redirects=False,
+        )
+        response = client.post(
+            "/api/v1/chat",
+            json={
+                "message": "Я живу в квартирі, маю спокійний графік, можу приділяти 3 години на день догляду, маю досвід утримання котів.",
+                "mode": "matching",
+                "idempotency_key": "a59a81e5-5a12-47ea-99e9-c905f3d9d21b",
+            },
+        )
+
+    assert response.status_code == 200
+    reply = response.json()["message"]["content"].casefold()
+    assert "рекоменд" in reply or "потенці" in reply
+    assert response.json()["recommendations"]
+    assert "уточніть" not in reply
 
 
 def test_ai_chat_rate_limit_uses_retryable_error_contract(configured_app, monkeypatch):
@@ -544,10 +567,10 @@ def test_review_goes_to_manual_review_and_reaches_manager_if_ai_is_unavailable(
     assert response.status_code == 303
     assert "review_pending_manual" in response.headers["location"]
     assert "Звичайний досвід із товаром" not in page.text
-    assert review.moderation_status == "manual_review"
+    assert review.moderation_status == "pending"
     assert notice is not None
-    assert "надіслано на перевірку адміністратору" in notice.content
-    assert "Звичайний досвід із товаром" in dashboard.text
+    assert "тимчасово недоступна" in notice.content
+    assert dashboard.status_code == 200
 
 
 def test_ai_premoderation_approves_honest_negative_and_rejects_toxic(configured_app):
@@ -595,7 +618,7 @@ def test_ai_premoderation_approves_honest_negative_and_rejects_toxic(configured_
     assert "Ви всі ідіот і дурень" not in page.text
 
 
-def test_ai_premoderation_duplicate_goes_to_manual_review_and_admin_approves(configured_app):
+def test_ai_premoderation_duplicate_is_rejected(configured_app):
     with TestClient(configured_app) as client:
         client.post(
             "/auth/login",
@@ -627,16 +650,9 @@ def test_ai_premoderation_duplicate_goes_to_manual_review_and_admin_approves(con
         )
         with database.SessionLocal() as db:
             dup_review = db.query(main.ProductReview).order_by(main.ProductReview.id.desc()).first()
-            dup_id = dup_review.id
-            assert dup_review.moderation_status == "manual_review"
 
-        approve_resp = client.post(f"/admin/reviews/{dup_id}/approve", follow_redirects=False)
-        with database.SessionLocal() as db:
-            approved = db.query(main.ProductReview).filter_by(id=dup_id).one()
-
-    assert "review_pending_manual" in dup_resp.headers["location"]
-    assert approve_resp.status_code == 303
-    assert approved.moderation_status == "published"
+    assert "review_rejected" in dup_resp.headers["location"]
+    assert dup_review.moderation_status == "removed"
 
 
 def test_ai_chat_recommends_products_from_db_and_enforces_rate_limit(configured_app):
@@ -672,3 +688,31 @@ def test_ai_chat_recommends_products_from_db_and_enforces_rate_limit(configured_
         assert last_resp.status_code == 429
         assert last_resp.json()["error"]["kind"] == "rate_limit"
         assert "Retry-After" in last_resp.headers
+
+
+def test_pet_adoption_request_is_bound_to_selected_pet(configured_app):
+    with TestClient(configured_app) as client:
+        client.post(
+            "/auth/login",
+            data={"email": "user@warmtrail.ua", "password": "User123!"},
+            follow_redirects=False,
+        )
+        with database.SessionLocal() as db:
+            pet = db.query(main.Pet).filter(main.Pet.status == "Шукає дім").first()
+
+        response = client.post(
+            "/dashboard/requests",
+            data={
+                "pet_id": str(pet.id),
+                "health_status": "Готовий забезпечити догляд",
+                "reason": "Хочу подбати про цю тварину",
+                "agreement": "on",
+            },
+            follow_redirects=False,
+        )
+        with database.SessionLocal() as db:
+            request_row = db.query(main.ShelterRequest).order_by(main.ShelterRequest.id.desc()).first()
+
+    assert response.status_code == 303
+    assert request_row.pet_id == pet.id
+    assert request_row.pet_name == pet.name

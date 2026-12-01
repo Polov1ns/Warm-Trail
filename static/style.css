@@ -1107,9 +1107,9 @@ body {
 .assistant-modal-card {
   display: flex;
   flex-direction: column;
-  width: min(calc(100vw - 32px), 920px);
-  height: min(88vh, 820px);
-  max-height: 88vh;
+  width: min(calc(100vw - 32px), 1100px);
+  height: min(92vh, 900px);
+  max-height: 92vh;
   padding: 22px;
   overflow: hidden;
 }
@@ -1127,6 +1127,10 @@ body {
   color: var(--muted);
   font-size: 0.82rem;
 }
+
+.chat-mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+.chat-mode-btn { min-height: 38px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--muted); cursor: pointer; }
+.chat-mode-btn.active { border-color: var(--primary); background: #edf5ef; color: var(--primary); font-weight: 700; }
 
 .assistant-history {
   display: flex;
@@ -1752,6 +1756,25 @@ textarea {
   padding-top: 12px;
 }
 
+.reviews-summary {
+  display: grid;
+  grid-template-columns: 180px minmax(260px, 420px);
+  gap: 28px;
+  align-items: center;
+  margin-bottom: 20px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
+}
+.reviews-score { display: grid; justify-items: center; }
+.reviews-score > strong { font-size: 2.8rem; line-height: 1; }
+.reviews-score > span { color: var(--muted); font-size: 0.85rem; }
+.reviews-distribution { display: grid; gap: 7px; }
+.reviews-distribution > div { display: grid; grid-template-columns: 34px 1fr 28px; gap: 8px; align-items: center; font-size: 0.82rem; }
+.reviews-bar { height: 8px; overflow: hidden; border-radius: 99px; background: #ece9df; }
+.reviews-bar i { display: block; height: 100%; border-radius: inherit; background: #d88a4c; }
+
 .reviews-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1847,6 +1870,8 @@ textarea {
   align-items: start;
 }
 
+.pet-modal-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+
 .pet-modal-grid img {
   width: 100%;
   height: auto;
@@ -1922,6 +1947,7 @@ textarea {
   .pet-modal-grid {
     grid-template-columns: 1fr;
   }
+  .pet-modal-actions { grid-template-columns: 1fr; }
   .reviews-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

@@ -17,17 +17,15 @@ from models import AIChatMessage, ProductReview
 
 
 _PROMPT_PATH = Path(__file__).resolve().parents[1] / "prompts" / "reviews" / "moderation-v1.md"
-_MODERATION_SCHEMA_NAME = "product_review_moderation"
+_MODERATION_SCHEMA_NAME = "general_review_moderation"
 _SPACE = re.compile(r"\s+")
 
 
 def _review_context(db: Session, review: ProductReview) -> dict:
-    product = review.product
     since = datetime.now(timezone.utc) - timedelta(minutes=10)
     recent = (
         db.query(ProductReview)
         .filter(
-            ProductReview.product_id == review.product_id,
             ProductReview.created_at >= since,
             ProductReview.id != review.id,
         )
@@ -44,12 +42,11 @@ def _review_context(db: Session, review: ProductReview) -> dict:
     )
     user_burst_count = sum(1 for item in recent if item.user_id == review.user_id)
     return {
-        "product_title": product.title,
-        "product_description": product.description[:1000],
+        "review_scope": "Загальний відгук про притулок і сервіс",
         "rating": review.rating,
         "review_text": redact_for_external_ai(review.text or ""),
         "signals": {
-            "similar_reviews_for_product_last_10m": len(recent),
+            "similar_general_reviews_last_10m": len(recent),
             "exact_duplicate_count": duplicate_count,
             "same_account_reviews_last_10m": user_burst_count,
         },
@@ -92,9 +89,9 @@ def moderate_review_sync(
     except (ProviderError, ValidationError) as exc:
         is_provider_error = isinstance(exc, ProviderError)
         kind = exc.kind if is_provider_error else "invalid_output"
-        review.moderation_status = "manual_review"
+        review.moderation_status = "pending"
         review.moderation_reason = (
-            "Автоматична перевірка не завершилася; потрібен ручний перегляд адміністратора."
+            "AI-перевірка тимчасово недоступна; відгук очікує повторної перевірки."
         )
         review.sentiment = "neutral"
         review.moderation_flags = json.dumps(["ai_unavailable"], ensure_ascii=False)
@@ -104,8 +101,8 @@ def moderate_review_sync(
                 user_id=user_id,
                 role="notice",
                 content=(
-                    "Ваш відгук надіслано на перевірку адміністратору, оскільки AI-модерація "
-                    "тимчасово недоступна. Після підтвердження він з'явиться на сайті."
+                    "Ваш відгук збережено та очікує повторної AI-перевірки, оскільки AI-модерація "
+                    "тимчасово недоступна. Він не з'явиться на сайті, доки перевірку не буде завершено."
                 ),
                 metadata_json=json.dumps(
                     {"kind": "review_moderation_pending", "review_id": review_id},
@@ -121,7 +118,7 @@ def moderate_review_sync(
             "storage",
             "review_moderation_fallback_saved",
             review_id=review_id,
-            moderation_status="manual_review",
+            moderation_status="pending",
         )
         log_event(
             settings,
@@ -138,7 +135,7 @@ def moderate_review_sync(
         "manual_review": "manual_review",
         "reject": "removed",
     }
-    review.moderation_status = status_map[result.action]
+    review.moderation_status = "pending" if result.action == "manual_review" else status_map[result.action]
     review.moderation_reason = result.reason
     review.sentiment = result.sentiment
     review.moderation_flags = json.dumps(result.flags, ensure_ascii=False)
@@ -151,8 +148,7 @@ def moderate_review_sync(
         )
     elif result.action == "manual_review" and not notice:
         notice = (
-            "Ваш відгук потребує додаткового уточнення і переданий на перевірку адміністратору. "
-            "Підкажіть, будь ласка, деталі вашого досвіду з товаром."
+            "Ваш відгук збережено й очікує повторної перевірки. Він не буде опубліковано до завершення перевірки."
         )
     if notice:
         db.add(
@@ -228,7 +224,7 @@ def _build_request(settings: Settings, request_id: str, review_context: dict) ->
         task="review_moderation",
         output_schema_name=_MODERATION_SCHEMA_NAME,
         output_schema=schema,
-        context_sources=["product_review", "recent_review_signals"],
+        context_sources=["general_shelter_review", "recent_review_signals"],
         context_sizes={
             "moderation_prompt": estimate_tokens(system_prompt),
             "review_data": estimate_tokens(user_content),

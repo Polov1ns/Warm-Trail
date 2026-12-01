@@ -38,13 +38,15 @@ class ChatInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     message: str = Field(min_length=1, max_length=1500)
+    mode: Literal["shelter", "matching"] = "shelter"
+    selected_pet_id: int | None = Field(default=None, ge=1)
     idempotency_key: str = Field(pattern=r"^[0-9a-fA-F-]{36}$")
 
 
 class ReviewSubmission(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    product_id: int = Field(ge=1)
+    product_id: int | None = Field(default=None, ge=1)
     rating: int = Field(ge=1, le=5)
     text: str = Field(default="", max_length=2000)
     idempotency_key: str = Field(pattern=r"^[0-9a-fA-F-]{36}$")
@@ -58,6 +60,9 @@ class ChatAssistantResult(BaseModel):
     recommended_product_ids: list[int] = Field(default_factory=list, max_length=4)
     missing_information: list[str] = Field(max_length=8)
     confidence: Literal["high", "medium", "low"]
+    selected_pet_id: int | None = Field(default=None, ge=1)
+    adoption_verdict: Literal["так", "ні", "з умовами"] | None = None
+    adoption_summary: str | None = Field(default=None, max_length=2000)
 
 
 class ChatPetRecommendation(BaseModel):

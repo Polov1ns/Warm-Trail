@@ -165,6 +165,10 @@
       {% else %}
       <p class="assistant-disclosure">Повідомлення можуть оброблятися зовнішнім AI-провайдером.</p>
       {% endif %}
+      <div class="chat-mode-switch" role="group" aria-label="Режим AI-чату">
+        <button type="button" class="chat-mode-btn active" data-chat-mode="shelter">Про притулок</button>
+        <button type="button" class="chat-mode-btn" data-chat-mode="matching">Підбір тварини</button>
+      </div>
       <div id="assistant-history" class="assistant-history" aria-live="polite">
         <div class="assistant-message assistant-message-assistant">
           <div class="chat-bubble">
@@ -176,7 +180,7 @@
       <div class="assistant-form-wrap">
         <form id="assistant-form" class="assistant-form">
           <label class="sr-only" for="assistant-input">Ваше повідомлення</label>
-          <textarea id="assistant-input" name="message" maxlength="{{ ui_limits.chat_message_max_length }}" placeholder="Запитайте про підопічних, товари або допомогу притулку…" rows="2" required></textarea>
+          <textarea id="assistant-input" name="message" maxlength="{{ ui_limits.chat_message_max_length }}"           placeholder="Запитайте про притулок або опишіть умови для підбору тварини…" rows="2" required></textarea>
           <button type="submit" class="btn-primary assistant-send-btn" id="assistant-submit" aria-label="Надіслати">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
           </button>
@@ -197,8 +201,34 @@
           <p id="modal-pet-meta" class="meta-text"></p>
           <p id="modal-pet-desc" class="modal-desc"></p>
           <div id="modal-pet-tags" class="tags"></div>
+          <div class="pet-modal-actions">
+            <button type="button" class="btn-primary full-width" id="adoption-request-btn">Подати заявку на адопцію</button>
+            <button type="button" class="btn-outline full-width" id="choose-pet-for-chat">Пройти опитування</button>
+          </div>
         </div>
       </div>
+    </div>
+  </div>
+
+  <div id="adoption-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="adoption-title">
+    <div class="modal-card">
+      <button type="button" class="modal-close" id="close-adoption-modal" aria-label="Закрити">×</button>
+      <p class="eyebrow">Заявка на адопцію</p>
+      <h2 id="adoption-title">Подати заявку на тварину</h2>
+      <form action="/dashboard/requests" method="post" class="auth-form">
+        <input type="hidden" name="pet_id" id="adoption-pet-id" />
+        <input type="hidden" name="agreement" value="on" />
+        <input type="hidden" name="pet_name" id="adoption-pet-name" />
+        <input type="hidden" name="species" id="adoption-pet-species" />
+        <input type="hidden" name="breed" id="adoption-pet-breed" />
+        <input type="hidden" name="age" id="adoption-pet-age" />
+        <input type="hidden" name="gender" id="adoption-pet-gender" />
+        <input type="hidden" name="photo" id="adoption-pet-photo" />
+        <label><span>Стан здоров'я/особливості тварини</span><textarea name="health_status" id="adoption-health" maxlength="1000" required></textarea></label>
+        <label><span>Чому ви хочете забрати саме цю тварину?</span><textarea name="reason" maxlength="2000" required></textarea></label>
+        <p class="auth-hint">Заявка буде прив'язана до обраної тварини. Контактні дані беруться з вашого профілю.</p>
+        <button type="submit" class="btn-primary">Надіслати заявку</button>
+      </form>
     </div>
   </div>
 

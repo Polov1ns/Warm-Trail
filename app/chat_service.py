@@ -35,7 +35,7 @@ _SITE_SECTIONS = [
     {"path": "/", "name": "Головна сторінка", "purpose": "Огляд притулку, анкета сумісності, товари, відгуки"},
     {"path": "/animals", "name": "Усі тварини", "purpose": "Повний каталог підопічних із фільтром за статусом"},
     {"path": "/#shop-section", "name": "Товари та корм", "purpose": "Зоотовари притулку з кошиком та цінами"},
-    {"path": "/#reviews", "name": "Відгуки спільноти", "purpose": "Перегляд та додавання відгуків про товари"},
+    {"path": "/#reviews", "name": "Відгуки спільноти", "purpose": "Перегляд та додавання загальних відгуків про притулок і сервіс"},
     {"path": "/dashboard", "name": "Особистий кабінет", "purpose": "Профіль, подача та статус заявок на передачу тварин"},
 ]
 
@@ -139,10 +139,14 @@ class AccountChatService:
                 db,
                 user_id,
                 message,
+                payload.mode,
+                payload.selected_pet_id,
                 request_id,
             )
             invalid_pet_ids = set(output.recommended_pet_ids) - set(available_pets)
             invalid_product_ids = set(output.recommended_product_ids) - set(available_products)
+            if payload.selected_pet_id is not None and payload.selected_pet_id not in available_pets:
+                raise ProviderError("invalid_input", "Обрану тварину не знайдено серед доступних у притулку.", status_code=422)
             if (
                 invalid_pet_ids
                 or invalid_product_ids
@@ -182,6 +186,10 @@ class AccountChatService:
                     else None
                 ),
                 "free_tier_only": self.settings.gemini_free_tier_only,
+                "chat_mode": payload.mode,
+                "selected_pet_id": output.selected_pet_id,
+                "adoption_verdict": output.adoption_verdict,
+                "adoption_summary": output.adoption_summary,
                 "confidence": output.confidence,
                 "missing_information": output.missing_information,
                 "recommendations": [
@@ -221,6 +229,19 @@ class AccountChatService:
             )
             db.add(assistant_message)
             db.flush()
+            if output.adoption_verdict and output.adoption_summary:
+                db.add(AIChatMessage(
+                    user_id=user_id,
+                    role="notice",
+                    content=f"Підсумок опитування для адміна: {output.adoption_verdict}. {output.adoption_summary}",
+                    metadata_json=json.dumps({
+                        "kind": "adoption_assessment",
+                        "selected_pet_id": output.selected_pet_id or payload.selected_pet_id,
+                        "verdict": output.adoption_verdict,
+                        "summary": output.adoption_summary,
+                    }, ensure_ascii=False),
+                    request_id=request_id,
+                ))
             response = ChatResponse(
                 request_id=request_id,
                 message=ChatMessageResponse(
@@ -261,7 +282,7 @@ class AccountChatService:
             return response
         except ProviderError as exc:
             db.rollback()
-            self._mark_failed(db, user_id, payload.idempotency_key, request_id)
+            self._mark_failed(db, user_id, payload.idempotency_key, request_id, message, exc)
             log_event(
                 self.settings,
                 request_id,
@@ -273,11 +294,11 @@ class AccountChatService:
             raise
         except Exception:
             db.rollback()
-            self._mark_failed(db, user_id, payload.idempotency_key, request_id)
+            self._mark_failed(db, user_id, payload.idempotency_key, request_id, message)
             raise
 
     @staticmethod
-    def _mark_failed(db: Session, user_id: int, idempotency_key: str, request_id: str) -> None:
+    def _mark_failed(db: Session, user_id: int, idempotency_key: str, request_id: str, message: str, exc: ProviderError | None = None) -> None:
         turn = (
             db.query(AIChatTurn)
             .filter_by(user_id=user_id, idempotency_key=idempotency_key)
@@ -286,13 +307,30 @@ class AccountChatService:
         if turn:
             turn.status = "failed"
             turn.request_id = request_id
-            db.commit()
+        db.add(AIChatMessage(
+            user_id=user_id,
+            role="user",
+            content=message,
+            request_id=request_id,
+            idempotency_key=idempotency_key,
+        ))
+        error_text = exc.message if exc is not None else "Сталася внутрішня помилка AI-сервісу. Спробуйте ще раз пізніше."
+        db.add(AIChatMessage(
+            user_id=user_id,
+            role="notice",
+            content=f"Повідомлення збережено, але AI тимчасово не відповів. Причина: {error_text}",
+            request_id=request_id,
+            metadata_json=json.dumps({"kind": "chat_provider_error", "retryable": exc.retryable if exc else True}, ensure_ascii=False),
+        ))
+        db.commit()
 
     def _generate(
         self,
         db: Session,
         user_id: int,
         message: str,
+        mode: str,
+        selected_pet_id: int | None,
         request_id: str,
     ) -> tuple[
         ChatAssistantResult,
@@ -355,6 +393,9 @@ class AccountChatService:
         faq = json.loads(_FAQ_PATH.read_text(encoding="utf-8"))
         prompt = _PROMPT_PATH.read_text(encoding="utf-8")
         context = {
+            "chat_mode": mode,
+            "selected_pet_id": selected_pet_id,
+            "selected_pet": next((pet.model_dump() for pet in catalog if pet.id == selected_pet_id), None),
             "faq_version": faq["version"],
             "faq": faq["entries"],
             "site_sections": _SITE_SECTIONS,
@@ -372,7 +413,7 @@ class AccountChatService:
                 AIChatMessage.role.in_(("user", "assistant")),
             )
             .order_by(AIChatMessage.id.desc())
-            .limit(12)
+            .limit(30)
             .all()
         )
         history.reverse()
@@ -395,7 +436,7 @@ class AccountChatService:
                 f"faq:{faq['version']}",
                 f"animal_catalog:{len(available_pets)}",
                 f"product_catalog:{len(available_products)}",
-                "chat_history:last_12",
+                "chat_history:last_30",
             ],
             context_sizes={
                 "system_prompt": estimate_tokens(system_message),

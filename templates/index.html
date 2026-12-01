@@ -98,6 +98,7 @@
               <button
                 type="button"
                 class="btn-outline full-width open-pet-detail"
+                data-id="{{ pet.id }}"
                 data-name="{{ pet.name }}"
                 data-species="{{ pet.species }}"
                 data-breed="{{ pet.breed or 'Метис' }}"
@@ -179,6 +180,20 @@
       {% endif %}
     </div>
 
+    <div class="reviews-summary" aria-label="Загальна оцінка відгуків">
+      <div class="reviews-score">
+        <strong>{{ "%.1f"|format(review_average) }}</strong>
+        <div class="review-stars" aria-label="{{ review_average }} з 5">
+          {% for star in range(1, 6) %}<span class="{% if star <= review_average %}is-filled{% endif %}">★</span>{% endfor %}
+        </div>
+        <span>{{ review_count }} відгуків</span>
+      </div>
+      <div class="reviews-distribution">
+        {% for rating in range(5, 0, -1) %}
+        <div><span>{{ rating }} ★</span><div class="reviews-bar"><i style="width: {{ (review_distribution[rating] * 100 / review_count)|round(1) if review_count else 0 }}%"></i></div><span>{{ review_distribution[rating] }}</span></div>
+        {% endfor %}
+      </div>
+    </div>
     {% if reviews %}
     <div class="reviews-grid">
       {% for review in reviews %}
@@ -186,7 +201,7 @@
         <div class="review-card-heading">
           <div>
             <strong>{{ review.user.name }}</strong>
-            <span>про {{ review.product.title }}</span>
+            <span>Відгук про притулок і сервіс · Схвалено ШІ</span>
           </div>
           <div class="review-stars" role="img" aria-label="{{ review.rating }} з 5">
             {% for star in range(1, 6) %}
@@ -255,18 +270,10 @@
   <div class="modal-card review-modal-card">
     <button type="button" class="modal-close" id="close-review" aria-label="Закрити">×</button>
     <p class="eyebrow">Досвід важливий</p>
-    <h2 id="review-title">Ваш відгук про товар</h2>
-    <p class="review-modal-copy">Можна залишити лише оцінку або додати короткий коментар.</p>
+    <h2 id="review-title">Ваш відгук про притулок</h2>
+    <p class="review-modal-copy">Поділіться враженнями про сервіс, допомогу та роботу притулку.</p>
     <form action="/reviews" method="post" class="auth-form review-form" data-idempotent-form>
       <input type="hidden" name="idempotency_key" value="{{ review_idempotency_key }}" />
-      <label>
-        <span>Оберіть товар</span>
-        <select name="product_id" required>
-          {% for product in products %}
-          <option value="{{ product.id }}">{{ product.title }}</option>
-          {% endfor %}
-        </select>
-      </label>
       <label>
         <span>Оцінка</span>
         <select name="rating" required>
